@@ -12,7 +12,7 @@ const AdminDashboard: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const [tab, setTab] = useState<'registrations' | 'hero' | 'benefits' | 'teachingFields' | 'testimonials' | 'footer' >('registrations');
+  const [tab, setTab] = useState<'registrations' | 'hero' | 'benefits' | 'teachingFields' | 'testimonials' | 'footer'>('registrations');
 
   // State untuk drag & drop testimonials
   const [draggedTestimonialIndex, setDraggedTestimonialIndex] = useState<number | null>(null);
@@ -39,6 +39,10 @@ const AdminDashboard: React.FC = () => {
   // State untuk data registrasi
   const [registrations, setRegistrations] = useState<any[]>([]);
   const [loadingRegistrations, setLoadingRegistrations] = useState(false);
+  const [registrationStatuses, setRegistrationStatuses] = useState<Record<string, 'active' | 'inactive'>>({});
+  const [registrationFilter, setRegistrationFilter] = useState<'baru' | 'aktif' | 'tidak_aktif'>('baru');
+  const [registrationStatuses, setRegistrationStatuses] = useState<Record<string, 'active' | 'inactive'>>({});
+  const [registrationFilter, setRegistrationFilter] = useState<'baru' | 'aktif' | 'tidak_aktif'>('baru');
 
   // Sync benefits whenever content updates from server
   useEffect(() => {
@@ -145,7 +149,7 @@ const AdminDashboard: React.FC = () => {
 
     // Generate filename with current date
     const now = new Date();
-    const filename = `registrations_${now.getFullYear()}${(now.getMonth()+1).toString().padStart(2,'0')}${now.getDate().toString().padStart(2,'0')}.xlsx`;
+    const filename = `registrations_${now.getFullYear()}${(now.getMonth() + 1).toString().padStart(2, '0')}${now.getDate().toString().padStart(2, '0')}.xlsx`;
 
     // Save file
     XLSX.writeFile(wb, filename);
@@ -175,13 +179,13 @@ const AdminDashboard: React.FC = () => {
 
   const handleTestimonialDrop = (e: React.DragEvent<HTMLDivElement>, targetIndex: number) => {
     e.preventDefault();
-    
+
     if (draggedTestimonialIndex === null || draggedTestimonialIndex === targetIndex) return;
 
     const newTestimonials = [...testimonials];
     const [draggedItem] = newTestimonials.splice(draggedTestimonialIndex, 1);
     newTestimonials.splice(targetIndex, 0, draggedItem);
-    
+
     setTestimonials(newTestimonials);
     setDraggedTestimonialIndex(null);
   };
@@ -223,7 +227,7 @@ const AdminDashboard: React.FC = () => {
   const handleFileDrop = (e: React.DragEvent<HTMLDivElement>, index: number) => {
     e.preventDefault();
     e.currentTarget.style.backgroundColor = '#f8f9fa';
-    
+
     const files = e.dataTransfer.files;
     if (files.length > 0) {
       const file = files[0];
@@ -257,7 +261,7 @@ const AdminDashboard: React.FC = () => {
     setSaving(true);
     setError(null);
     setSuccess(null);
-    
+
     try {
       console.log('Starting save operation...');
       await saveFunction();
@@ -266,7 +270,7 @@ const AdminDashboard: React.FC = () => {
     } catch (e: any) {
       console.error('Save operation failed:', e);
       const errorMessage = e?.message || 'Gagal menyimpan';
-      
+
       // Berikan pesan error yang lebih spesifik
       if (errorMessage.includes('Failed to fetch') || errorMessage.includes('Network error')) {
         setError('Koneksi ke server gagal. Pastikan server backend berjalan dan dapat diakses.');
@@ -285,7 +289,7 @@ const AdminDashboard: React.FC = () => {
     Object.entries(hero).forEach(([k, v]) => {
       if (typeof v === 'string' && v.trim() !== '') (payloadHero as any)[k] = v;
     });
-    
+
     if (Object.keys(payloadHero).length === 0) {
       setError('Tidak ada perubahan Hero untuk disimpan');
       return;
@@ -313,14 +317,14 @@ const AdminDashboard: React.FC = () => {
     const address = (footerAddress || '').trim();
     const adminWhatsapp = (footerAdminWhatsapp || '').trim();
     const adminWhatsappMessage = (footerAdminWhatsappMessage || '').trim();
-    
+
     if (text) payload.text = text;
     if (email) payload.email = email;
     if (whatsapp) payload.whatsapp = whatsapp;
     if (address) payload.address = address;
     if (adminWhatsapp) payload.adminWhatsapp = adminWhatsapp;
     if (adminWhatsappMessage) payload.adminWhatsappMessage = adminWhatsappMessage;
-    
+
     if (Object.keys(payload).length === 0) {
       setError('Isi minimal satu field footer untuk disimpan');
       return;
@@ -414,11 +418,11 @@ const AdminDashboard: React.FC = () => {
         const role = (t?.role || '').trim();
         const image = t?.image || '';
         const imageUrl = (t?.imageUrl || '').trim();
-        
+
         if (!name || !text) {
           return null;
         }
-        
+
         const base: any = { name, text };
         if (role) base.role = role;
         if (image) base.image = image;
@@ -798,41 +802,41 @@ const AdminDashboard: React.FC = () => {
             <h2 style={{ color: '#333', marginBottom: '1.5rem', fontSize: '1.4rem' }}>
               Edit Teaching Fields
             </h2>
-            
+
             <div style={responsiveGridStyle}>
               {teachingFields.map((f: any, i: number) => (
                 <div key={i} style={responsiveItemStyle}>
-                  <input 
-                    placeholder="Title (wajib)" 
-                    value={f.title || ''} 
+                  <input
+                    placeholder="Title (wajib)"
+                    value={f.title || ''}
                     onChange={(e) => {
                       const copy = [...teachingFields];
                       copy[i] = { ...copy[i], title: e.target.value };
                       setTeachingFields(copy);
-                    }} 
-                    style={inputStyle} 
+                    }}
+                    style={inputStyle}
                   />
 
-                  <input 
-                    placeholder="Deskripsi" 
-                    value={f.description || ''} 
+                  <input
+                    placeholder="Deskripsi"
+                    value={f.description || ''}
                     onChange={(e) => {
                       const copy = [...teachingFields];
                       copy[i] = { ...copy[i], description: e.target.value };
                       setTeachingFields(copy);
-                    }} 
-                    style={inputStyle} 
+                    }}
+                    style={inputStyle}
                   />
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                      <select 
-                        value={f.icon || ''} 
+                      <select
+                        value={f.icon || ''}
                         onChange={(e) => {
                           const copy = [...teachingFields];
                           copy[i] = { ...copy[i], icon: e.target.value };
                           setTeachingFields(copy);
-                        }} 
+                        }}
                         style={{ flex: 1, padding: '10px', borderRadius: 6, border: '1px solid #ccc' }}
                       >
                         <option value="">Pilih Icon</option>
@@ -849,34 +853,34 @@ const AdminDashboard: React.FC = () => {
                           const name = f.icon || '';
                           const IconComp = name === 'BookOpen' ? BookOpen
                             : name === 'Dumbbell' ? Dumbbell
-                            : name === 'Music' ? Music
-                            : name === 'Calculator' ? Calculator
-                            : name === 'PenTool' ? PenTool
-                            : name === 'FileText' ? FileText
-                            : name === 'Languages' ? Languages
-                            : BookOpen;
+                              : name === 'Music' ? Music
+                                : name === 'Calculator' ? Calculator
+                                  : name === 'PenTool' ? PenTool
+                                    : name === 'FileText' ? FileText
+                                      : name === 'Languages' ? Languages
+                                        : BookOpen;
                           return <IconComp size={20} color="#fff" />;
                         })()}
                       </div>
                     </div>
-                    <input 
-                      placeholder="Keterangan Icon (opsional)" 
-                      value={f.iconLabel || ''} 
+                    <input
+                      placeholder="Keterangan Icon (opsional)"
+                      value={f.iconLabel || ''}
                       onChange={(e) => {
                         const copy = [...teachingFields];
                         copy[i] = { ...copy[i], iconLabel: e.target.value };
                         setTeachingFields(copy);
-                      }} 
-                      style={inputStyle} 
+                      }}
+                      style={inputStyle}
                     />
                   </div>
 
-                  <button 
+                  <button
                     onClick={() => {
                       if (confirm('Hapus field ini?')) {
                         setTeachingFields((prev: any[]) => prev.filter((_, idx) => idx !== i));
                       }
-                    }} 
+                    }}
                     style={{ padding: '10px 14px', background: '#dc3545', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer' }}
                   >
                     Hapus
@@ -884,16 +888,16 @@ const AdminDashboard: React.FC = () => {
                 </div>
               ))}
             </div>
-            
+
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button 
-                onClick={() => setTeachingFields((prev: any[]) => [...prev, { title: '', description: '', icon: '', iconLabel: '' }])} 
+              <button
+                onClick={() => setTeachingFields((prev: any[]) => [...prev, { title: '', description: '', icon: '', iconLabel: '' }])}
                 style={{ padding: '10px 14px', background: '#198754', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer' }}
               >
                 Tambah Field
               </button>
-              <button 
-                onClick={async () => { setTeachingFields(content.teachingFields || []); }} 
+              <button
+                onClick={async () => { setTeachingFields(content.teachingFields || []); }}
                 style={{ padding: '10px 14px', background: '#6c757d', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer' }}
               >
                 Reset Perubahan
@@ -908,24 +912,24 @@ const AdminDashboard: React.FC = () => {
             )}
 
             <div style={{ display: 'flex', gap: 8, marginTop: '1.5rem', flexDirection: 'column' }}>
-              <button 
-                onClick={onSaveTeachingFields} 
-                disabled={saving || teachingFields.some((f: any) => !f?.title?.trim())} 
+              <button
+                onClick={onSaveTeachingFields}
+                disabled={saving || teachingFields.some((f: any) => !f?.title?.trim())}
                 style={saving || teachingFields.some((f: any) => !f?.title?.trim()) ? disabledButtonStyle : buttonStyle}
               >
                 {saving ? 'Menyimpan...' : 'Simpan Teaching Fields'}
               </button>
-              <button 
-                onClick={async () => { await refresh(); setTeachingFields(content.teachingFields || []); }} 
-                disabled={saving} 
-                style={{ 
-                  padding: '12px', 
-                  backgroundColor: '#6c757d', 
-                  color: '#fff', 
-                  border: 'none', 
-                  borderRadius: '6px', 
-                  cursor: 'pointer', 
-                  fontWeight: 600, 
+              <button
+                onClick={async () => { await refresh(); setTeachingFields(content.teachingFields || []); }}
+                disabled={saving}
+                style={{
+                  padding: '12px',
+                  backgroundColor: '#6c757d',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  fontWeight: 600,
                   fontSize: '15px',
                   width: '100%',
                   boxSizing: 'border-box' as const,
@@ -948,43 +952,43 @@ const AdminDashboard: React.FC = () => {
                 const iconName = b.icon || '';
                 const IconComp = iconName === 'Clock' ? Clock
                   : iconName === 'DollarSign' ? DollarSign
-                  : iconName === 'Users' ? Users
-                  : iconName === 'HeartHandshake' ? HeartHandshake
-                  : iconName === 'Headphones' ? Headphones
-                  : Clock;
+                    : iconName === 'Users' ? Users
+                      : iconName === 'HeartHandshake' ? HeartHandshake
+                        : iconName === 'Headphones' ? Headphones
+                          : Clock;
                 return (
                   <div key={i} style={responsiveItemStyle}>
-                    <input 
-                      placeholder="Judul (wajib)" 
-                      value={b.title || ''} 
+                    <input
+                      placeholder="Judul (wajib)"
+                      value={b.title || ''}
                       onChange={(e) => {
                         const copy = [...benefits];
                         copy[i] = { ...copy[i], title: e.target.value };
                         setBenefits(copy);
-                      }} 
-                      style={inputStyle} 
+                      }}
+                      style={inputStyle}
                     />
 
-                    <input 
-                      placeholder="Deskripsi" 
-                      value={b.description || ''} 
+                    <input
+                      placeholder="Deskripsi"
+                      value={b.description || ''}
                       onChange={(e) => {
                         const copy = [...benefits];
                         copy[i] = { ...copy[i], description: e.target.value };
                         setBenefits(copy);
-                      }} 
-                      style={inputStyle} 
+                      }}
+                      style={inputStyle}
                     />
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                        <select 
-                          value={b.icon || ''} 
+                        <select
+                          value={b.icon || ''}
                           onChange={(e) => {
                             const copy = [...benefits];
                             copy[i] = { ...copy[i], icon: e.target.value };
                             setBenefits(copy);
-                          }} 
+                          }}
                           style={{ flex: 1, padding: '10px', borderRadius: 6, border: '1px solid #ccc' }}
                         >
                           <option value="">Pilih Icon</option>
@@ -998,24 +1002,24 @@ const AdminDashboard: React.FC = () => {
                           <IconComp size={20} color="#fff" />
                         </div>
                       </div>
-                      <input 
-                        placeholder="Keterangan Icon (opsional)" 
-                        value={b.iconLabel || ''} 
+                      <input
+                        placeholder="Keterangan Icon (opsional)"
+                        value={b.iconLabel || ''}
                         onChange={(e) => {
                           const copy = [...benefits];
                           copy[i] = { ...copy[i], iconLabel: e.target.value };
                           setBenefits(copy);
-                        }} 
-                        style={inputStyle} 
+                        }}
+                        style={inputStyle}
                       />
                     </div>
 
-                    <button 
+                    <button
                       onClick={() => {
                         if (confirm('Hapus benefit ini?')) {
                           setBenefits((prev: any[]) => prev.filter((_, idx) => idx !== i));
                         }
-                      }} 
+                      }}
                       style={{ padding: '10px 14px', background: '#dc3545', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer' }}
                     >
                       Hapus
@@ -1026,14 +1030,14 @@ const AdminDashboard: React.FC = () => {
             </div>
 
             <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-              <button 
-                onClick={() => setBenefits((prev: any[]) => [...prev, { title: '', description: '' }])} 
+              <button
+                onClick={() => setBenefits((prev: any[]) => [...prev, { title: '', description: '' }])}
                 style={{ padding: '10px 14px', background: '#198754', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer' }}
               >
                 Tambah Benefit
               </button>
-              <button 
-                onClick={async () => { setBenefits(content.benefits || []); }} 
+              <button
+                onClick={async () => { setBenefits(content.benefits || []); }}
                 style={{ padding: '10px 14px', background: '#6c757d', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer' }}
               >
                 Reset Perubahan
@@ -1058,14 +1062,14 @@ const AdminDashboard: React.FC = () => {
               <button
                 onClick={async () => { await refresh(); setBenefits(content.benefits || []); }}
                 disabled={saving}
-                style={{ 
-                  padding: '12px', 
-                  backgroundColor: '#6c757d', 
-                  color: '#fff', 
-                  border: 'none', 
-                  borderRadius: '6px', 
-                  cursor: 'pointer', 
-                  fontWeight: 600, 
+                style={{
+                  padding: '12px',
+                  backgroundColor: '#6c757d',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  fontWeight: 600,
                   fontSize: '15px',
                   width: '100%',
                   boxSizing: 'border-box' as const,
@@ -1083,10 +1087,10 @@ const AdminDashboard: React.FC = () => {
               Edit Testimonials
             </h2>
 
-            <div style={{ 
-              background: '#f8f9fa', 
-              padding: '12px', 
-              borderRadius: '8px', 
+            <div style={{
+              background: '#f8f9fa',
+              padding: '12px',
+              borderRadius: '8px',
               marginBottom: '16px',
               border: '1px dashed #dee2e6'
             }}>
@@ -1100,18 +1104,18 @@ const AdminDashboard: React.FC = () => {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {testimonials.map((t, i) => (
-                <div 
+                <div
                   key={i}
                   draggable
                   onDragStart={(e) => handleTestimonialDragStart(e, i)}
                   onDragOver={(e) => handleTestimonialDragOver(e, i)}
                   onDrop={(e) => handleTestimonialDrop(e, i)}
                   onDragEnd={() => setDraggedTestimonialIndex(null)}
-                  style={{ 
-                    display: 'flex', 
+                  style={{
+                    display: 'flex',
                     flexDirection: 'column',
-                    gap: 12, 
-                    marginBottom: 12, 
+                    gap: 12,
+                    marginBottom: 12,
                     alignItems: 'start',
                     padding: '12px',
                     backgroundColor: draggedTestimonialIndex === i ? '#e3f2fd' : '#fff',
@@ -1123,42 +1127,42 @@ const AdminDashboard: React.FC = () => {
                   }}
                 >
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
-                    <input 
-                      placeholder="Nama" 
-                      value={t.name || ''} 
+                    <input
+                      placeholder="Nama"
+                      value={t.name || ''}
                       onChange={(e) => {
                         const copy = [...testimonials];
                         copy[i] = { ...copy[i], name: e.target.value };
                         setTestimonials(copy);
-                      }} 
-                      style={inputStyle} 
+                      }}
+                      style={inputStyle}
                     />
 
-                    <input 
-                      placeholder="bidang / role" 
-                      value={t.role || ''} 
+                    <input
+                      placeholder="bidang / role"
+                      value={t.role || ''}
                       onChange={(e) => {
                         const copy = [...testimonials];
                         copy[i] = { ...copy[i], role: e.target.value };
                         setTestimonials(copy);
-                      }} 
-                      style={inputStyle} 
+                      }}
+                      style={inputStyle}
                     />
 
-                    <textarea 
-                      placeholder="pesan" 
-                      value={t.text || ''} 
+                    <textarea
+                      placeholder="pesan"
+                      value={t.text || ''}
                       onChange={(e) => {
                         const copy = [...testimonials];
                         copy[i] = { ...copy[i], text: e.target.value };
                         setTestimonials(copy);
-                      }} 
-                      style={{ 
+                      }}
+                      style={{
                         ...inputStyle,
                         resize: 'vertical',
                         minHeight: '80px',
                         fontFamily: 'inherit'
-                      }} 
+                      }}
                       rows={3}
                     />
                   </div>
@@ -1170,7 +1174,7 @@ const AdminDashboard: React.FC = () => {
                       <label style={{ display: 'block', marginBottom: 4, fontSize: 12, color: '#555', fontWeight: 600 }}>
                         Image URL
                       </label>
-                      <input 
+                      <input
                         placeholder="https://example.com/image.jpg"
                         value={t.imageUrl || ''}
                         onChange={(e) => {
@@ -1193,16 +1197,16 @@ const AdminDashboard: React.FC = () => {
                     {/* Drag & Drop File Upload */}
                     {t.image ? (
                       <div style={{ position: 'relative', display: 'inline-block', width: '100%' }}>
-                        <img 
-                          src={t.image} 
-                          alt="Preview" 
-                          style={{ 
-                            width: '100%', 
-                            height: '120px', 
+                        <img
+                          src={t.image}
+                          alt="Preview"
+                          style={{
+                            width: '100%',
+                            height: '120px',
                             objectFit: 'cover',
                             borderRadius: '6px',
                             border: '1px solid #dee2e6'
-                          }} 
+                          }}
                         />
                         <button
                           onClick={() => {
@@ -1271,12 +1275,12 @@ const AdminDashboard: React.FC = () => {
                         <div style={{ fontSize: '11px', color: '#555', fontWeight: 600, marginBottom: '4px' }}>
                           Preview:
                         </div>
-                        <img 
-                          src={t.imageUrl || t.image} 
-                          alt="Preview" 
-                          style={{ 
-                            width: '100%', 
-                            height: '80px', 
+                        <img
+                          src={t.imageUrl || t.image}
+                          alt="Preview"
+                          style={{
+                            width: '100%',
+                            height: '80px',
                             objectFit: 'cover',
                             borderRadius: '4px',
                             border: '1px solid #dee2e6'
@@ -1291,11 +1295,11 @@ const AdminDashboard: React.FC = () => {
                   </div>
 
                   <div style={{ display: 'flex', gap: 8, width: '100%', justifyContent: 'space-between' }}>
-                    <div style={{ 
-                      padding: '8px 12px', 
-                      background: '#6c757d', 
-                      color: '#fff', 
-                      borderRadius: 4, 
+                    <div style={{
+                      padding: '8px 12px',
+                      background: '#6c757d',
+                      color: '#fff',
+                      borderRadius: 4,
                       textAlign: 'center',
                       fontSize: '12px',
                       cursor: 'grab',
@@ -1305,18 +1309,18 @@ const AdminDashboard: React.FC = () => {
                     }}>
                       ⋮⋮ Drag
                     </div>
-                    <button 
+                    <button
                       onClick={() => {
                         if (confirm('Hapus testimonial ini?')) {
                           setTestimonials((prev: any[]) => prev.filter((_, idx) => idx !== i));
                         }
-                      }} 
-                      style={{ 
-                        padding: '8px 12px', 
-                        background: '#dc3545', 
-                        color: '#fff', 
-                        border: 'none', 
-                        borderRadius: 6, 
+                      }}
+                      style={{
+                        padding: '8px 12px',
+                        background: '#dc3545',
+                        color: '#fff',
+                        border: 'none',
+                        borderRadius: 6,
                         cursor: 'pointer',
                         fontSize: '12px'
                       }}
@@ -1329,28 +1333,28 @@ const AdminDashboard: React.FC = () => {
             </div>
 
             <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-              <button 
-                onClick={() => setTestimonials((prev: any[]) => [...prev, { name: '', role: '', text: '', image: '', imageUrl: '' }])} 
-                style={{ 
-                  padding: '10px 14px', 
-                  background: '#198754', 
-                  color: '#fff', 
-                  border: 'none', 
-                  borderRadius: 6, 
-                  cursor: 'pointer' 
+              <button
+                onClick={() => setTestimonials((prev: any[]) => [...prev, { name: '', role: '', text: '', image: '', imageUrl: '' }])}
+                style={{
+                  padding: '10px 14px',
+                  background: '#198754',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: 6,
+                  cursor: 'pointer'
                 }}
               >
                 Tambah Testimonial
               </button>
-              <button 
-                onClick={async () => { setTestimonials(content.testimonials || []); }} 
-                style={{ 
-                  padding: '10px 14px', 
-                  background: '#6c757d', 
-                  color: '#fff', 
-                  border: 'none', 
-                  borderRadius: 6, 
-                  cursor: 'pointer' 
+              <button
+                onClick={async () => { setTestimonials(content.testimonials || []); }}
+                style={{
+                  padding: '10px 14px',
+                  background: '#6c757d',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: 6,
+                  cursor: 'pointer'
                 }}
               >
                 Reset Perubahan
@@ -1365,24 +1369,24 @@ const AdminDashboard: React.FC = () => {
             )}
 
             <div style={{ display: 'flex', gap: 8, marginTop: '1.5rem', flexDirection: 'column' }}>
-              <button 
-                onClick={onSaveTestimonials} 
-                disabled={saving} 
+              <button
+                onClick={onSaveTestimonials}
+                disabled={saving}
                 style={saving ? disabledButtonStyle : buttonStyle}
               >
                 {saving ? 'Menyimpan...' : 'Simpan Testimonials'}
               </button>
-              <button 
-                onClick={async () => { await refresh(); setTestimonials(content.testimonials || []); }} 
-                disabled={saving} 
-                style={{ 
-                  padding: '12px', 
-                  backgroundColor: '#6c757d', 
-                  color: '#fff', 
-                  border: 'none', 
-                  borderRadius: '6px', 
-                  cursor: 'pointer', 
-                  fontWeight: 600, 
+              <button
+                onClick={async () => { await refresh(); setTestimonials(content.testimonials || []); }}
+                disabled={saving}
+                style={{
+                  padding: '12px',
+                  backgroundColor: '#6c757d',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  fontWeight: 600,
                   fontSize: '15px',
                   width: '100%',
                   boxSizing: 'border-box' as const,
@@ -1430,10 +1434,10 @@ const AdminDashboard: React.FC = () => {
                   style={inputStyle}
                   placeholder="Halo cs BimbelCerdas, saya ingin bertanya mengenai layanan bimbingan belajar."
                 />
-                <p style={{ 
-                  fontSize: 12, 
-                  color: '#6c757d', 
-                  marginTop: 6, 
+                <p style={{
+                  fontSize: 12,
+                  color: '#6c757d',
+                  marginTop: 6,
                   marginBottom: 0,
                   fontStyle: 'italic'
                 }}>
@@ -1457,25 +1461,25 @@ const AdminDashboard: React.FC = () => {
               <button onClick={onSaveFooter} disabled={saving} style={saving ? disabledButtonStyle : buttonStyle}>
                 {saving ? 'Menyimpan...' : 'Simpan Footer'}
               </button>
-              <button 
-                onClick={async () => { 
-                  await refresh(); 
+              <button
+                onClick={async () => {
+                  await refresh();
                   setFooterText(content.footer?.text || '');
                   setFooterEmail((content.footer as any)?.email || '');
                   setFooterWhatsapp((content.footer as any)?.whatsapp || '');
                   setFooterAddress((content.footer as any)?.address || '');
                   setFooterAdminWhatsapp((content.footer as any)?.adminWhatsapp || '');
                   setFooterAdminWhatsappMessage((content.footer as any)?.adminWhatsappMessage || '');
-                }} 
-                disabled={saving} 
-                style={{ 
-                  padding: '12px', 
-                  backgroundColor: '#6c757d', 
-                  color: '#fff', 
-                  border: 'none', 
-                  borderRadius: '6px', 
-                  cursor: 'pointer', 
-                  fontWeight: 600, 
+                }}
+                disabled={saving}
+                style={{
+                  padding: '12px',
+                  backgroundColor: '#6c757d',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  fontWeight: 600,
                   fontSize: '15px',
                   width: '100%',
                   boxSizing: 'border-box' as const,
@@ -1487,415 +1491,546 @@ const AdminDashboard: React.FC = () => {
           </section>
         )}
 
-{tab === 'registrations' && (
-  <section>
-    <h2 style={{ color: '#333', marginBottom: '1.5rem', fontSize: '1.4rem' }}>
-      Data Registrasi Tentor
-    </h2>
+        {tab === 'registrations' && (
+          <section>
+            <h2 style={{ color: '#333', marginBottom: '1.5rem', fontSize: '1.4rem' }}>
+              Data Registrasi Tentor
+            </h2>
 
-    {/* Header dengan statistik dan actions */}
-    <div style={{ 
-      display: 'flex', 
-      flexDirection: 'column',
-      gap: '1rem', 
-      marginBottom: '1.5rem',
-      padding: '1rem',
-      backgroundColor: '#f8f9fa',
-      borderRadius: '8px',
-      border: '1px solid #e9ecef'
-    }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <UserCheck size={24} color="#28a745" />
-          <div>
-            <h3 style={{ margin: 0, color: '#333', fontSize: '1.1rem' }}>
-              Total Registrasi: <strong>{registrations.length}</strong>
-            </h3>
-            <p style={{ margin: 0, color: '#6c757d', fontSize: '0.85rem' }}>
-              Data calon tentor yang telah mendaftar
-            </p>
-          </div>
-        </div>
-        
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button
-            onClick={exportToExcel}
-            disabled={registrations.length === 0}
-            style={{
-              padding: '10px 16px',
-              backgroundColor: registrations.length === 0 ? '#6c757d' : '#28a745',
-              color: '#fff',
-              border: 'none',
-              borderRadius: '6px',
-              cursor: registrations.length === 0 ? 'not-allowed' : 'pointer',
-              fontSize: '14px',
+            {/* Filter Tabs */}
+            <div style={{
               display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontWeight: 600,
-              transition: 'all 0.2s'
-            }}
-          >
-            <Download size={16} />
-            Export Excel
-          </button>
-          <button
-            onClick={loadRegistrations}
-            style={{
-              padding: '10px 16px',
-              backgroundColor: '#007bff',
-              color: '#fff',
-              border: 'none',
-              borderRadius: '6px',
-              cursor: 'pointer',
-              fontSize: '14px',
+              gap: '8px',
+              marginBottom: '1.5rem',
+              borderBottom: '1px solid #e0e0e0',
+              paddingBottom: '4px'
+            }}>
+              <button
+                onClick={() => setRegistrationFilter('baru')}
+                style={{
+                  padding: '10px 12px',
+                  border: 'none',
+                  background: 'none',
+                  borderBottom: registrationFilter === 'baru' ? '3px solid #2563eb' : '3px solid transparent',
+                  fontWeight: 700,
+                  color: registrationFilter === 'baru' ? '#2563eb' : '#555',
+                  cursor: 'pointer',
+                  fontSize: '14px'
+                }}
+              >
+                Baru
+              </button>
+              <button
+                onClick={() => setRegistrationFilter('aktif')}
+                style={{
+                  padding: '10px 12px',
+                  border: 'none',
+                  background: 'none',
+                  borderBottom: registrationFilter === 'aktif' ? '3px solid #2563eb' : '3px solid transparent',
+                  fontWeight: 700,
+                  color: registrationFilter === 'aktif' ? '#2563eb' : '#555',
+                  cursor: 'pointer',
+                  fontSize: '14px'
+                }}
+              >
+                Aktif
+              </button>
+              <button
+                onClick={() => setRegistrationFilter('tidak_aktif')}
+                style={{
+                  padding: '10px 12px',
+                  border: 'none',
+                  background: 'none',
+                  borderBottom: registrationFilter === 'tidak_aktif' ? '3px solid #2563eb' : '3px solid transparent',
+                  fontWeight: 700,
+                  color: registrationFilter === 'tidak_aktif' ? '#2563eb' : '#555',
+                  cursor: 'pointer',
+                  fontSize: '14px'
+                }}
+              >
+                Tidak Aktif
+              </button>
+            </div>
+
+            {/* Header dengan statistik dan actions */}
+            <div style={{
               display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontWeight: 600
-            }}
-          >
-            ↻ Refresh Data
-          </button>
-        </div>
-      </div>
-
-      {/* Quick Stats */}
-      {registrations.length > 0 && (
-        <div style={{ 
-          display: 'grid', 
-          gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', 
-          gap: '0.75rem',
-          marginTop: '0.5rem'
-        }}>
-          <div style={{ 
-            padding: '0.75rem', 
-            backgroundColor: '#e7f3ff', 
-            borderRadius: '6px',
-            border: '1px solid #b3d9ff'
-          }}>
-            <div style={{ fontSize: '0.8rem', color: '#0066cc', fontWeight: 600 }}>Bidang Terpopuler</div>
-            <div style={{ fontSize: '0.9rem', color: '#333', fontWeight: 600, marginTop: '0.25rem' }}>
-              {(() => {
-                const fields = registrations.map(reg => reg.field);
-                const fieldCounts = fields.reduce((acc, field) => {
-                  acc[field] = (acc[field] || 0) + 1;
-                  return acc;
-                }, {} as Record<string, number>);
-                const mostPopular = Object.entries(fieldCounts).sort((a, b) => b[1] - a[1])[0];
-                return mostPopular ? `${mostPopular[0]} (${mostPopular[1]})` : '-';
-              })()}
-            </div>
-          </div>
-          
-          <div style={{ 
-            padding: '0.75rem', 
-            backgroundColor: '#fff3cd', 
-            borderRadius: '6px',
-            border: '1px solid #ffeaa7'
-          }}>
-            <div style={{ fontSize: '0.8rem', color: '#856404', fontWeight: 600 }}>Registrasi Hari Ini</div>
-            <div style={{ fontSize: '0.9rem', color: '#333', fontWeight: 600, marginTop: '0.25rem' }}>
-              {registrations.filter(reg => {
-                const regDate = new Date(reg.created_at);
-                const today = new Date();
-                return regDate.toDateString() === today.toDateString();
-              }).length} data
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-
-    {loadingRegistrations ? (
-      <div style={{ 
-        textAlign: 'center', 
-        padding: '3rem',
-        backgroundColor: '#f8f9fa',
-        borderRadius: '8px'
-      }}>
-        <div style={{ 
-          display: 'inline-block',
-          width: '40px',
-          height: '40px',
-          border: '3px solid #f3f3f3',
-          borderTop: '3px solid #007bff',
-          borderRadius: '50%',
-          animation: 'spin 1s linear infinite',
-          marginBottom: '1rem'
-        }}></div>
-        <p style={{ color: '#6c757d', margin: 0, fontSize: '0.95rem' }}>Memuat data registrasi...</p>
-      </div>
-    ) : registrations.length === 0 ? (
-      <div style={{ 
-        textAlign: 'center', 
-        padding: '3rem', 
-        backgroundColor: '#f8f9fa', 
-        borderRadius: '8px',
-        border: '2px dashed #dee2e6'
-      }}>
-        <UserCheck size={64} color="#adb5bd" style={{ marginBottom: '1rem' }} />
-        <h3 style={{ color: '#6c757d', margin: '0 0 0.5rem 0' }}>Belum Ada Data Registrasi</h3>
-        <p style={{ color: '#868e96', margin: 0, fontSize: '0.9rem' }}>
-          Data registrasi dari calon tentor akan muncul di sini
-        </p>
-        <button
-          onClick={loadRegistrations}
-          style={{
-            marginTop: '1rem',
-            padding: '8px 16px',
-            backgroundColor: '#007bff',
-            color: '#fff',
-            border: 'none',
-            borderRadius: '6px',
-            cursor: 'pointer',
-            fontSize: '14px'
-          }}
-        >
-          Coba Muat Ulang
-        </button>
-      </div>
-    ) : (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        {/* Registration Cards */}
-        {registrations.map((reg: any, index: number) => {
-          const isNew = (() => {
-            const regDate = new Date(reg.created_at);
-            const today = new Date();
-            const diffTime = Math.abs(today.getTime() - regDate.getTime());
-            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-            return diffDays <= 1; // Dianggap baru jika ≤ 1 hari
-          })();
-
-          return (
-            <div
-              key={reg.id}
-              style={{
-                border: '1px solid #e0e0e0',
-                borderRadius: '10px',
-                padding: '1.25rem',
-                backgroundColor: '#fff',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
-                transition: 'all 0.2s ease',
-                position: 'relative',
-                overflow: 'hidden'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.boxShadow = '0 4px 8px rgba(0,0,0,0.1)';
-                e.currentTarget.style.transform = 'translateY(-2px)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.boxShadow = '0 2px 4px rgba(0,0,0,0.05)';
-                e.currentTarget.style.transform = 'translateY(0)';
-              }}
-            >
-              {/* Status Badge */}
-              {isNew && (
-                <div style={{
-                  position: 'absolute',
-                  top: '12px',
-                  right: '12px',
-                  backgroundColor: '#28a745',
-                  color: '#fff',
-                  padding: '4px 8px',
-                  borderRadius: '4px',
-                  fontSize: '0.7rem',
-                  fontWeight: 'bold',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px'
-                }}>
-                  <div style={{
-                    width: '6px',
-                    height: '6px',
-                    backgroundColor: '#fff',
-                    borderRadius: '50%',
-                    animation: 'pulse 1.5s infinite'
-                  }}></div>
-                  BARU
+              flexDirection: 'column',
+              gap: '1rem',
+              marginBottom: '1.5rem',
+              padding: '1rem',
+              backgroundColor: '#f8f9fa',
+              borderRadius: '8px',
+              border: '1px solid #e9ecef'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <UserCheck size={24} color="#28a745" />
+                  <div>
+                    <h3 style={{ margin: 0, color: '#333', fontSize: '1.1rem' }}>
+                      Total Registrasi: <strong>{registrations.length}</strong>
+                    </h3>
+                    <p style={{ margin: 0, color: '#6c757d', fontSize: '0.85rem' }}>
+                      Data calon tentor yang telah mendaftar
+                    </p>
+                  </div>
                 </div>
-              )}
 
-              {/* Header dengan info utama */}
-              <div style={{ 
-                display: 'flex', 
-                justifyContent: 'space-between', 
-                alignItems: 'flex-start', 
-                marginBottom: '1rem',
-                paddingRight: isNew ? '60px' : '0'
-              }}>
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
-                    <div style={{
-                      width: '40px',
-                      height: '40px',
-                      backgroundColor: '#007bff',
-                      borderRadius: '50%',
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <button
+                    onClick={exportToExcel}
+                    disabled={registrations.length === 0}
+                    style={{
+                      padding: '10px 16px',
+                      backgroundColor: registrations.length === 0 ? '#6c757d' : '#28a745',
+                      color: '#fff',
+                      border: 'none',
+                      borderRadius: '6px',
+                      cursor: registrations.length === 0 ? 'not-allowed' : 'pointer',
+                      fontSize: '14px',
                       display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'center',
+                      gap: '6px',
+                      fontWeight: 600,
+                      transition: 'all 0.2s'
+                    }}
+                  >
+                    <Download size={16} />
+                    Export Excel
+                  </button>
+                  <button
+                    onClick={loadRegistrations}
+                    style={{
+                      padding: '10px 16px',
+                      backgroundColor: '#007bff',
                       color: '#fff',
-                      fontWeight: 'bold',
-                      fontSize: '1rem'
-                    }}>
-                      {reg.name.charAt(0).toUpperCase()}
-                    </div>
-                    <div>
-                      <h3 style={{ 
-                        margin: '0 0 0.25rem 0', 
-                        color: '#333', 
-                        fontSize: '1.2rem',
-                        fontWeight: 600
-                      }}>
-                        {reg.name}
-                      </h3>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                        <span style={{ 
-                          display: 'flex', 
-                          alignItems: 'center', 
-                          gap: '4px',
-                          color: '#666', 
-                          fontSize: '0.85rem'
-                        }}>
-                          📱 {reg.whatsapp}
-                        </span>
-                        <span style={{ color: '#dee2e6' }}>•</span>
-                        <span style={{ 
-                          color: '#666', 
-                          fontSize: '0.85rem'
-                        }}>
-                          🕒 {new Date(reg.created_at).toLocaleString('id-ID', {
-                            day: '2-digit',
-                            month: '2-digit',
-                            year: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit'
-                          })}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+                      border: 'none',
+                      borderRadius: '6px',
+                      cursor: 'pointer',
+                      fontSize: '14px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      fontWeight: 600
+                    }}
+                  >
+                    ↻ Refresh Data
+                  </button>
                 </div>
               </div>
 
-              {/* Grid informasi detail */}
-              <div style={{ 
-                display: 'grid', 
-                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', 
-                gap: '1rem',
-                marginBottom: '1rem'
-              }}>
-                <div>
-                  <div style={{ 
-                    fontSize: '0.8rem', 
-                    color: '#6c757d', 
-                    fontWeight: 600,
-                    marginBottom: '0.25rem',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.5px'
+              {/* Quick Stats */}
+              {registrations.length > 0 && (
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                  gap: '0.75rem',
+                  marginTop: '0.5rem'
+                }}>
+                  <div style={{
+                    padding: '0.75rem',
+                    backgroundColor: '#e7f3ff',
+                    borderRadius: '6px',
+                    border: '1px solid #b3d9ff'
                   }}>
-                    📍 Domisili
-                  </div>
-                  <div style={{ color: '#333', fontSize: '0.9rem', lineHeight: '1.4' }}>
-                    {reg.province && reg.city && reg.district ? (
-                      <>
-                        <div><strong>Provinsi:</strong> {reg.province}</div>
-                        <div><strong>Kota/Kab:</strong> {reg.city}</div>
-                        <div><strong>Kecamatan:</strong> {reg.district}</div>
-                      </>
-                    ) : (
-                      <span style={{ color: '#6c757d', fontStyle: 'italic' }}>Tidak diisi</span>
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <div style={{ 
-                    fontSize: '0.8rem', 
-                    color: '#6c757d', 
-                    fontWeight: 600,
-                    marginBottom: '0.25rem',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.5px'
-                  }}>
-                    📚 Bidang & Jenjang
-                  </div>
-                  <div style={{ color: '#333', fontSize: '0.9rem', lineHeight: '1.4' }}>
-                    <div style={{ marginBottom: '0.25rem' }}>
-                      <strong>Bidang:</strong> {reg.field}
-                    </div>
-                    <div>
-                      <strong>Jenjang:</strong> {(() => {
-                        try {
-                          const levels = JSON.parse(reg.levels);
-                          return levels.join(', ');
-                        } catch {
-                          return reg.levels;
-                        }
+                    <div style={{ fontSize: '0.8rem', color: '#0066cc', fontWeight: 600 }}>Bidang Terpopuler</div>
+                    <div style={{ fontSize: '0.9rem', color: '#333', fontWeight: 600, marginTop: '0.25rem' }}>
+                      {(() => {
+                        const fields = registrations.map(reg => reg.field);
+                        const fieldCounts = fields.reduce((acc, field) => {
+                          acc[field] = (acc[field] || 0) + 1;
+                          return acc;
+                        }, {} as Record<string, number>);
+                        const mostPopular = Object.entries(fieldCounts).sort((a, b) => b[1] - a[1])[0];
+                        return mostPopular ? `${mostPopular[0]} (${mostPopular[1]})` : '-';
                       })()}
                     </div>
                   </div>
-                </div>
-              </div>
 
-              {/* Pengalaman */}
-              <div>
-                <div style={{ 
-                  fontSize: '0.8rem', 
-                  color: '#6c757d', 
-                  fontWeight: 600,
-                  marginBottom: '0.5rem',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.5px'
-                }}>
-                  💼 Pengalaman Mengajar
+                  <div style={{
+                    padding: '0.75rem',
+                    backgroundColor: '#fff3cd',
+                    borderRadius: '6px',
+                    border: '1px solid #ffeaa7'
+                  }}>
+                    <div style={{ fontSize: '0.8rem', color: '#856404', fontWeight: 600 }}>Registrasi Hari Ini</div>
+                    <div style={{ fontSize: '0.9rem', color: '#333', fontWeight: 600, marginTop: '0.25rem' }}>
+                      {registrations.filter(reg => {
+                        const regDate = new Date(reg.created_at);
+                        const today = new Date();
+                        return regDate.toDateString() === today.toDateString();
+                      }).length} data
+                    </div>
+                  </div>
                 </div>
-                <div style={{ 
-                  color: '#333', 
-                  fontSize: '0.9rem', 
-                  lineHeight: '1.5',
-                  whiteSpace: 'pre-wrap',
-                  padding: '0.75rem',
-                  backgroundColor: '#f8f9fa',
-                  borderRadius: '6px',
-                  border: '1px solid #e9ecef'
-                }}>
-                  {reg.experience || <span style={{ color: '#6c757d', fontStyle: 'italic' }}>Tidak diisi</span>}
-                </div>
-              </div>
-
-              {/* Footer dengan ID Registrasi */}
-              <div style={{ 
-                display: 'flex', 
-                justifyContent: 'space-between', 
-                alignItems: 'center',
-                marginTop: '1rem',
-                paddingTop: '0.75rem',
-                borderTop: '1px solid #e9ecef'
-              }}>
-                <span style={{ 
-                  fontSize: '0.75rem', 
-                  color: '#868e96',
-                  fontFamily: 'monospace'
-                }}>
-                  ID: {reg.id}
-                </span>
-                <span style={{ 
-                  fontSize: '0.75rem', 
-                  color: '#868e96'
-                }}>
-                  #{index + 1}
-                </span>
-              </div>
+              )}
             </div>
-          );
-        })}
-      </div>
-    )}
 
-    {/* CSS Animations */}
-    <style>
-      {`
+            {loadingRegistrations ? (
+              <div style={{
+                textAlign: 'center',
+                padding: '3rem',
+                backgroundColor: '#f8f9fa',
+                borderRadius: '8px'
+              }}>
+                <div style={{
+                  display: 'inline-block',
+                  width: '40px',
+                  height: '40px',
+                  border: '3px solid #f3f3f3',
+                  borderTop: '3px solid #007bff',
+                  borderRadius: '50%',
+                  animation: 'spin 1s linear infinite',
+                  marginBottom: '1rem'
+                }}></div>
+                <p style={{ color: '#6c757d', margin: 0, fontSize: '0.95rem' }}>Memuat data registrasi...</p>
+              </div>
+            ) : registrations.length === 0 ? (
+              <div style={{
+                textAlign: 'center',
+                padding: '3rem',
+                backgroundColor: '#f8f9fa',
+                borderRadius: '8px',
+                border: '2px dashed #dee2e6'
+              }}>
+                <UserCheck size={64} color="#adb5bd" style={{ marginBottom: '1rem' }} />
+                <h3 style={{ color: '#6c757d', margin: '0 0 0.5rem 0' }}>Belum Ada Data Registrasi</h3>
+                <p style={{ color: '#868e96', margin: 0, fontSize: '0.9rem' }}>
+                  Data registrasi dari calon tentor akan muncul di sini
+                </p>
+                <button
+                  onClick={loadRegistrations}
+                  style={{
+                    marginTop: '1rem',
+                    padding: '8px 16px',
+                    backgroundColor: '#007bff',
+                    color: '#fff',
+                    border: 'none',
+                    borderRadius: '6px',
+                    cursor: 'pointer',
+                    fontSize: '14px'
+                  }}
+                >
+                  Coba Muat Ulang
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                {/* Registration Cards */}
+                {registrations
+                  .filter((reg: any) => {
+                    const isNew = (() => {
+                      const regDate = new Date(reg.created_at);
+                      const today = new Date();
+                      const diffTime = Math.abs(today.getTime() - regDate.getTime());
+                      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                      return diffDays <= 1;
+                    })();
+
+                    if (registrationFilter === 'baru') return isNew;
+                    if (registrationFilter === 'aktif') return registrationStatuses[reg.id] === 'active';
+                    if (registrationFilter === 'tidak_aktif') return registrationStatuses[reg.id] === 'inactive';
+                    return true;
+                  })
+                  .sort((a: any, b: any) => {
+                    // Sort by status: active first, then inactive, then new
+                    const aStatus = registrationStatuses[a.id];
+                    const bStatus = registrationStatuses[b.id];
+                    const aIsNew = (() => {
+                      const regDate = new Date(a.created_at);
+                      const today = new Date();
+                      const diffTime = Math.abs(today.getTime() - regDate.getTime());
+                      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                      return diffDays <= 1;
+                    })();
+                    const bIsNew = (() => {
+                      const regDate = new Date(b.created_at);
+                      const today = new Date();
+                      const diffTime = Math.abs(today.getTime() - regDate.getTime());
+                      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                      return diffDays <= 1;
+                    })();
+
+                    if (aStatus === 'active' && bStatus !== 'active') return -1;
+                    if (aStatus !== 'active' && bStatus === 'active') return 1;
+                    if (aIsNew && !bIsNew) return -1;
+                    if (!aIsNew && bIsNew) return 1;
+                    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+                  })
+                  .map((reg: any, index: number) => {
+                    const isNew = (() => {
+                      const regDate = new Date(reg.created_at);
+                      const today = new Date();
+                      const diffTime = Math.abs(today.getTime() - regDate.getTime());
+                      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                      return diffDays <= 1; // Dianggap baru jika ≤ 1 hari
+                    })();
+
+                    return (
+                    <div
+                      key={reg.id}
+                      style={{
+                        border: '1px solid #e0e0e0',
+                        borderRadius: '10px',
+                        padding: '1.25rem',
+                        backgroundColor: '#fff',
+                        boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
+                        transition: 'all 0.2s ease',
+                        position: 'relative',
+                        overflow: 'hidden'
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.boxShadow = '0 4px 8px rgba(0,0,0,0.1)';
+                        e.currentTarget.style.transform = 'translateY(-2px)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.boxShadow = '0 2px 4px rgba(0,0,0,0.05)';
+                        e.currentTarget.style.transform = 'translateY(0)';
+                      }}
+                    >
+                      {/* Status Badge */}
+                      {isNew && (
+                        <div style={{
+                          position: 'absolute',
+                          top: '12px',
+                          right: '12px',
+                          backgroundColor: '#28a745',
+                          color: '#fff',
+                          padding: '4px 8px',
+                          borderRadius: '4px',
+                          fontSize: '0.7rem',
+                          fontWeight: 'bold',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '4px'
+                        }}>
+                          <div style={{
+                            width: '6px',
+                            height: '6px',
+                            backgroundColor: '#fff',
+                            borderRadius: '50%',
+                            animation: 'pulse 1.5s infinite'
+                          }}></div>
+                          BARU
+                        </div>
+                      )}
+
+                      {/* Header dengan info utama */}
+                      <div style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        marginBottom: '1rem',
+                        paddingRight: isNew ? '60px' : '0'
+                      }}>
+                        <div style={{ flex: 1 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
+                            <div style={{
+                              width: '40px',
+                              height: '40px',
+                              backgroundColor: '#007bff',
+                              borderRadius: '50%',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: '#fff',
+                              fontWeight: 'bold',
+                              fontSize: '1rem'
+                            }}>
+                              {reg.name.charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                              <h3 style={{
+                                margin: '0 0 0.25rem 0',
+                                color: '#333',
+                                fontSize: '1.2rem',
+                                fontWeight: 600
+                              }}>
+                                {reg.name}
+                              </h3>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                <a
+                                  href={`https://wa.me/${reg.whatsapp.replace(/^0/, "62")}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    color: '#0d6efd',
+                                    fontSize: '0.85rem',
+                                    textDecoration: 'none'
+                                  }}
+                                >
+                                  📱 {reg.whatsapp}
+                                </a>
+
+                                <span style={{ color: '#dee2e6' }}>•</span>
+
+                                <span
+                                  style={{
+                                    color: '#666',
+                                    fontSize: '0.85rem'
+                                  }}
+                                >
+                                  🕒 {new Date(reg.created_at).toLocaleString('id-ID', {
+                                    day: '2-digit',
+                                    month: '2-digit',
+                                    year: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit'
+                                  })}
+                                </span>
+                              </div>
+
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Grid informasi detail */}
+                      <div style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                        gap: '1rem',
+                        marginBottom: '1rem'
+                      }}>
+                        <div>
+                          <div style={{
+                            fontSize: '0.8rem',
+                            color: '#6c757d',
+                            fontWeight: 600,
+                            marginBottom: '0.25rem',
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.5px'
+                          }}>
+                            📍 Domisili
+                          </div>
+                          <div style={{ color: '#333', fontSize: '0.9rem', lineHeight: '1.4' }}>
+                            {reg.province && reg.city && reg.district ? (
+                              <>
+                                <div><strong>Provinsi:</strong> {reg.province}</div>
+                                <div><strong>Kota/Kab:</strong> {reg.city}</div>
+                                <div><strong>Kecamatan:</strong> {reg.district}</div>
+                              </>
+                            ) : (
+                              <span style={{ color: '#6c757d', fontStyle: 'italic' }}>Tidak diisi</span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div>
+                          <div style={{
+                            fontSize: '0.8rem',
+                            color: '#6c757d',
+                            fontWeight: 600,
+                            marginBottom: '0.25rem',
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.5px'
+                          }}>
+                            📚 Bidang & Jenjang
+                          </div>
+                          <div style={{ color: '#333', fontSize: '0.9rem', lineHeight: '1.4' }}>
+                            <div style={{ marginBottom: '0.25rem' }}>
+                              <strong>Bidang:</strong> {reg.field}
+                            </div>
+                            <div>
+                              <strong>Jenjang:</strong> {(() => {
+                                try {
+                                  const levels = JSON.parse(reg.levels);
+                                  return levels.join(', ');
+                                } catch {
+                                  return reg.levels;
+                                }
+                              })()}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Pengalaman */}
+                      <div>
+                        <div style={{
+                          fontSize: '0.8rem',
+                          color: '#6c757d',
+                          fontWeight: 600,
+                          marginBottom: '0.5rem',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.5px'
+                        }}>
+                          💼 Pengalaman Mengajar
+                        </div>
+                        <div style={{
+                          color: '#333',
+                          fontSize: '0.9rem',
+                          lineHeight: '1.5',
+                          whiteSpace: 'pre-wrap',
+                          padding: '0.75rem',
+                          backgroundColor: '#f8f9fa',
+                          borderRadius: '6px',
+                          border: '1px solid #e9ecef'
+                        }}>
+                          {reg.experience || <span style={{ color: '#6c757d', fontStyle: 'italic' }}>Tidak diisi</span>}
+                        </div>
+                      </div>
+
+                      {/* Status Toggle */}
+                      <div style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginTop: '1rem',
+                        paddingTop: '0.75rem',
+                        borderTop: '1px solid #e9ecef'
+                      }}>
+                        <span style={{
+                          fontSize: '0.75rem',
+                          color: '#868e96',
+                          fontFamily: 'monospace'
+                        }}>
+                          ID: {reg.id}
+                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                          <span style={{ fontSize: '0.75rem', color: '#868e96' }}>
+                            Status:
+                          </span>
+                          <button
+                            onClick={() => {
+                              setRegistrationStatuses(prev => ({
+                                ...prev,
+                                [reg.id]: prev[reg.id] === 'active' ? 'inactive' : 'active'
+                              }));
+                            }}
+                            style={{
+                              padding: '4px 8px',
+                              backgroundColor: registrationStatuses[reg.id] === 'active' ? '#28a745' : '#dc3545',
+                              color: '#fff',
+                              border: 'none',
+                              borderRadius: '4px',
+                              cursor: 'pointer',
+                              fontSize: '0.7rem',
+                              fontWeight: 'bold'
+                            }}
+                          >
+                            {registrationStatuses[reg.id] === 'active' ? 'Aktif' : 'Tidak Aktif'}
+                          </button>
+                        </div>
+                        <span style={{
+                          fontSize: '0.75rem',
+                          color: '#868e96'
+                        }}>
+                          #{index + 1}
+                        </span>
+                      </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+
+            {/* CSS Animations */}
+            <style>
+              {`
         @keyframes spin {
           0% { transform: rotate(0deg); }
           100% { transform: rotate(360deg); }
@@ -1905,9 +2040,9 @@ const AdminDashboard: React.FC = () => {
           50% { opacity: 0.5; }
         }
       `}
-    </style>
-  </section>
-)}
+            </style>
+          </section>
+        )}
 
       </div>
     </div>
