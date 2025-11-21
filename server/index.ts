@@ -392,6 +392,36 @@ app.get('/api/registrations', requireAuth, async (_req, res) => {
   }
 });
 
+app.put('/api/registrations/:id/status', requireAuth, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!id || !status) {
+      return res.status(400).json({ error: 'Missing id or status' });
+    }
+
+    if (status !== 'active' && status !== 'inactive') {
+      return res.status(400).json({ error: 'Invalid status. Must be active or inactive' });
+    }
+
+    const db = await getDb();
+    const result = await db.run(
+      'UPDATE registrations SET status = ? WHERE id = ?',
+      [status, id]
+    );
+
+    if (result.changes === 0) {
+      return res.status(404).json({ error: 'Registration not found' });
+    }
+
+    res.json({ ok: true, message: 'Status updated successfully' });
+  } catch (e) {
+    console.error('update registration status error', e);
+    res.status(500).json({ error: 'Failed to update registration status' });
+  }
+});
+
 // health check endpoint
 app.get('/api/health', (_req, res) => {
   res.json({

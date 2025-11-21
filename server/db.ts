@@ -35,8 +35,12 @@ export async function getDb() {
       field TEXT,
       levels TEXT, -- JSON string array
       experience TEXT,
+      status TEXT DEFAULT 'active',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );`);
+
+    // Add status column if it doesn't exist (for existing databases)
+    await db.exec(`ALTER TABLE registrations ADD COLUMN status TEXT DEFAULT 'active';`).catch(() => {});
   }
   return dbPromise!;
 }
