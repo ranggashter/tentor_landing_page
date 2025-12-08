@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Send } from 'lucide-react';
 import { useContent } from '../content/ContentContext';
+import { useNavigate } from 'react-router-dom';
 
-// API Wilayah Indonesia (github ibnusyakir/ibnusyakir-wilayah)
-const WIL_API = 'https://ibnux.github.io/data-indonesia';
+// API Wilayah Indonesia (github ibnux/data-indonesia)
+const WIL_API = 'https://ibnux.github.io/data-indonesia/';
 
 type Option = { id: string; name: string };
 
 function RegistrationForm() {
   const { content } = useContent();
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     name: '',
     whatsapp: '',
@@ -17,7 +19,8 @@ function RegistrationForm() {
     districtId: '',
     field: '',
     levels: [] as string[],
-    experience: ''
+    experience: '',
+    cv: null as File | null
   });
 
   const [provinces, setProvinces] = useState<Option[]>([]);
@@ -158,22 +161,26 @@ function RegistrationForm() {
       const cityName = cities.find(c => c.id === formData.cityId)?.name || '';
       const districtName = districts.find(d => d.id === formData.districtId)?.name || '';
 
+      // Create FormData for multipart/form-data request
+      const formDataToSend = new FormData();
+      formDataToSend.append('name', formData.name);
+      formDataToSend.append('whatsapp', formData.whatsapp);
+      formDataToSend.append('province', provinceName);
+      formDataToSend.append('city', cityName);
+      formDataToSend.append('district', districtName);
+      formDataToSend.append('field', formData.field);
+      formDataToSend.append('levels', JSON.stringify(formData.levels));
+      formDataToSend.append('experience', formData.experience);
+
+      // Append CV file if exists
+      if (formData.cv) {
+        formDataToSend.append('cv', formData.cv);
+      }
+
       // Simpan data ke database
       const response = await fetch('http://localhost:4000/api/registration', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: formData.name,
-          whatsapp: formData.whatsapp,
-          province: provinceName,
-          city: cityName,
-          district: districtName,
-          field: formData.field,
-          levels: formData.levels,
-          experience: formData.experience,
-        }),
+        body: formDataToSend,
       });
 
       if (!response.ok) {
@@ -200,9 +207,14 @@ function RegistrationForm() {
         districtId: '',
         field: '',
         levels: [],
-        experience: ''
+        experience: '',
+        cv: null
       });
-      setTimeout(() => setSubmitSuccess(false), 5000);
+
+      // Hide success message after 2 seconds
+      setTimeout(() => {
+        setSubmitSuccess(false);
+      }, 2000);
     } catch (error) {
       console.error('Error saat mengirim form:', error);
       alert('Terjadi kesalahan saat mengirim data. Silakan coba lagi.');
@@ -214,6 +226,14 @@ function RegistrationForm() {
   return (
     <section id="registration-form" className="py-20 bg-gradient-to-br from-gray-50 to-blue-50">
       <div className="max-w-3xl mx-auto px-6 lg:px-8">
+                <div className="text-center mb-12">
+          <h2 className="text-4xl lg:text-5xl font-bold text-gray-900 mb-4">
+            Daftar Sekarang
+          </h2>
+          <p className="text-xl text-gray-600">
+            Isi formulir di bawah ini dan bergabunglah dengan ribuan tentor profesional lainnya
+          </p>
+        </div>
         <div className="text-center mb-12">
           <h2 className="text-4xl lg:text-5xl font-bold text-gray-900 mb-4">
             {content.registration?.title ?? 'Daftar Sekarang'}
@@ -342,6 +362,28 @@ function RegistrationForm() {
                 className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all resize-none"
                 placeholder="Ceritakan pengalaman mengajar Anda (misal: durasi, tempat, pencapaian)"
               />
+            </div>
+
+            {/* Upload CV */}
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Upload CV</label>
+              <input
+                type="file"
+                accept=".pdf,.doc,.docx"
+                onChange={(e) => {
+                  const file = e.target.files?.[0] || null;
+                  setFormData({ ...formData, cv: file });
+                }}
+                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+              />
+              <p className="text-sm text-gray-500 mt-1">
+                Format yang didukung: PDF, DOC, DOCX. Maksimal 5MB.
+              </p>
+              {formData.cv && (
+                <p className="text-sm text-green-600 mt-1">
+                  File dipilih: {formData.cv.name}
+                </p>
+              )}
             </div>
 
             {/* Tombol Submit */}

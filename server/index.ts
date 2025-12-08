@@ -9,7 +9,7 @@ import dotenv from 'dotenv';
 import path from 'path';
 import multer from 'multer';
 import fs from 'fs';
-import { readContent, writeContent, mergeContent } from './contentStoreSql';
+import { readContent, writeContent, mergeContent } from './contentStoreSql.js';
 import { getDb } from './db';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
@@ -349,7 +349,37 @@ app.delete('/api/upload-avatar/:filename', requireAuth, (req, res) => {
 });
 
 // --- registration APIs ---
-app.post('/api/registration', async (req, res) => {
+// Multer setup for CV uploads
+const cvUpload = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => cb(null, UPLOAD_DIR),
+    filename: (req, file, cb) => {
+      const ts = Date.now();
+      const ext = path.extname(file.originalname).toLowerCase();
+      const basename = path.basename(file.originalname, ext);
+      const safe = basename.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 50);
+      cb(null, `cv-${ts}-${safe}${ext}`);
+    },
+  }),
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB max for CV
+    files: 1
+  },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    const allowedExts = ['.pdf', '.doc', '.docx'];
+
+    const ext = path.extname(file.originalname).toLowerCase();
+
+    if (allowedTypes.includes(file.mimetype) && allowedExts.includes(ext)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Invalid file type. Only PDF, DOC, and DOCX files are allowed for CV.'));
+    }
+  },
+});
+
+app.post('/api/registration', cvUpload.single('cv'), async (req, res) => {
   try {
     const { name, whatsapp, province, city, district, field, levels, experience } = req.body;
 
@@ -362,16 +392,28 @@ app.post('/api/registration', async (req, res) => {
       return res.status(400).json({ error: 'Invalid field types' });
     }
 
-    if (!Array.isArray(levels)) {
+    // Parse levels if it's a string (from FormData)
+    let parsedLevels = levels;
+    if (typeof levels === 'string') {
+      try {
+        parsedLevels = JSON.parse(levels);
+      } catch (e) {
+        return res.status(400).json({ error: 'Invalid levels format' });
+      }
+    }
+    if (!Array.isArray(parsedLevels)) {
       return res.status(400).json({ error: 'Levels must be an array' });
     }
+
+    // Get CV path if uploaded
+    const cvPath = req.file ? `/uploads/${req.file.filename}` : null;
 
     // Simpan ke database
     const db = await getDb();
     await db.run(
-      `INSERT INTO registrations (name, whatsapp, province, city, district, field, levels, experience)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [name, whatsapp, province || null, city || null, district || null, field, JSON.stringify(levels), experience]
+      `INSERT INTO registrations (name, whatsapp, province, city, district, field, levels, experience, cv_path, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [name, whatsapp, province || null, city || null, district || null, field, JSON.stringify(parsedLevels), experience, cvPath, 'baru']
     );
 
     res.json({ ok: true, message: 'Registration saved successfully' });
@@ -392,6 +434,53 @@ app.get('/api/registrations', requireAuth, async (_req, res) => {
   }
 });
 
+app.put('/api/registrations/:id', requireAuth, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, whatsapp, province, city, district, field, levels, experience } = req.body;
+
+    console.log('Received edit data:', { id, name, whatsapp, province, city, district, field, levels, experience });
+
+    if (!id) {
+      return res.status(400).json({ error: 'Missing id' });
+    }
+
+    // Validasi input
+    if (!name || !whatsapp || !field || !levels || !experience) {
+      console.log('Missing required fields:', { name: !!name, whatsapp: !!whatsapp, field: !!field, levels: !!levels, experience: !!experience });
+      return res.status(400).json({ error: 'Missing required fields' });
+    }
+
+    if (typeof name !== 'string' || typeof whatsapp !== 'string' || typeof field !== 'string' || typeof experience !== 'string') {
+      console.log('Invalid field types:', { name: typeof name, whatsapp: typeof whatsapp, field: typeof field, experience: typeof experience });
+      return res.status(400).json({ error: 'Invalid field types' });
+    }
+
+    if (!Array.isArray(levels)) {
+      console.log('Levels is not an array:', levels);
+      return res.status(400).json({ error: 'Levels must be an array' });
+    }
+
+    const db = await getDb();
+    const result = await db.run(
+      `UPDATE registrations SET
+        name = ?, whatsapp = ?, province = ?, city = ?, district = ?,
+        field = ?, levels = ?, experience = ?
+       WHERE id = ?`,
+      [name, whatsapp, province || null, city || null, district || null, field, JSON.stringify(levels), experience, id]
+    );
+
+    if (result.changes === 0) {
+      return res.status(404).json({ error: 'Registration not found' });
+    }
+
+    res.json({ ok: true, message: 'Registration updated successfully' });
+  } catch (e) {
+    console.error('update registration error', e);
+    res.status(500).json({ error: 'Failed to update registration' });
+  }
+});
+
 app.put('/api/registrations/:id/status', requireAuth, async (req, res) => {
   try {
     const { id } = req.params;
@@ -401,8 +490,8 @@ app.put('/api/registrations/:id/status', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'Missing id or status' });
     }
 
-    if (status !== 'active' && status !== 'inactive') {
-      return res.status(400).json({ error: 'Invalid status. Must be active or inactive' });
+    if (!['baru', 'aktif', 'tidak aktif'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid status. Must be baru, aktif, or tidak aktif' });
     }
 
     const db = await getDb();
@@ -419,6 +508,31 @@ app.put('/api/registrations/:id/status', requireAuth, async (req, res) => {
   } catch (e) {
     console.error('update registration status error', e);
     res.status(500).json({ error: 'Failed to update registration status' });
+  }
+});
+
+app.delete('/api/registrations/:id', requireAuth, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!id) {
+      return res.status(400).json({ error: 'Missing id' });
+    }
+
+    const db = await getDb();
+    const result = await db.run(
+      'DELETE FROM registrations WHERE id = ?',
+      [id]
+    );
+
+    if (result.changes === 0) {
+      return res.status(404).json({ error: 'Registration not found' });
+    }
+
+    res.json({ ok: true, message: 'Registration deleted successfully' });
+  } catch (e) {
+    console.error('delete registration error', e);
+    res.status(500).json({ error: 'Failed to delete registration' });
   }
 });
 

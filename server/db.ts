@@ -35,12 +35,15 @@ export async function getDb() {
       field TEXT,
       levels TEXT, -- JSON string array
       experience TEXT,
-      status TEXT DEFAULT 'active',
+      cv_path TEXT, -- Path to uploaded CV file
+      status TEXT DEFAULT 'baru',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );`);
 
     // Add status column if it doesn't exist (for existing databases)
-    await db.exec(`ALTER TABLE registrations ADD COLUMN status TEXT DEFAULT 'active';`).catch(() => {});
+    await db.exec(`ALTER TABLE registrations ADD COLUMN status TEXT DEFAULT 'baru';`).catch(() => {});
+    // Add cv_path column if it doesn't exist (for existing databases)
+    await db.exec(`ALTER TABLE registrations ADD COLUMN cv_path TEXT;`).catch(() => {});
   }
   return dbPromise!;
 }

@@ -1,53 +1,26 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useContent } from '../content/ContentContext';
-import { Clock, DollarSign, Users, HeartHandshake,   RotateCcw , Headphones, BookOpen, Dumbbell, Music, Calculator, PenTool, FileText, Languages, Upload, X, UserCheck, Download } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Clock, DollarSign, Users, HeartHandshake,   RotateCcw , Headphones, BookOpen, Dumbbell, Music, Calculator, PenTool, FileText, Languages, Upload, X, CheckCircle, XCircle } from 'lucide-react';
 import { updateContent } from '../content/content';
-import * as XLSX from 'xlsx';
 
 
-// --- FIX: Tambahan style yang hilang --- //
-const sectionStyle = {
-  padding: '1.5rem',
-  backgroundColor: '#ffffff',
-  borderRadius: '12px',
-  border: '2px solid #e8ecef',
-  marginBottom: '2rem'
-};
 
-const iconPreviewStyle = {
-  width: '50px',
-  height: '50px',
-  backgroundColor: '#e9ecef',
-  borderRadius: '12px',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center'
-};
-
-const cardStyle = {
-  padding: '1.5rem',
-  backgroundColor: '#ffffff',
-  borderRadius: '12px',
-  border: '2px solid #e8ecef',
-  boxShadow: '0 4px 12px rgba(0,0,0,0.05)'
-};
-
-const fontStyle = {}; // kalau memang tidak dipakai, biarin kosong
-
-const msOverflowStyle = {}; // untuk kompatibilitas, biarin kosong
-// -------------------------------------------------------------- //
 
 
 
 const AdminDashboard: React.FC = () => {
   const { user, logout } = useAuth();
   const { content, refresh } = useContent();
+  const [searchParams] = useSearchParams();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const [tab, setTab] = useState<'registrations' | 'hero' | 'benefits' | 'teachingFields' | 'testimonials' | 'footer'>('registrations');
+  const [tab, setTab] = useState<'dataRegistration' | 'hero' | 'benefits' | 'teachingFields' | 'testimonials' | 'footer'>(
+    (searchParams.get('tab') as any) || 'dataRegistration'
+  );
 
   // State untuk drag & drop testimonials
   const [draggedTestimonialIndex, setDraggedTestimonialIndex] = useState<number | null>(null);
@@ -71,11 +44,18 @@ const AdminDashboard: React.FC = () => {
   const [footerAdminWhatsapp, setFooterAdminWhatsapp] = useState<string>(() => (content.footer as any)?.adminWhatsapp || '');
   const [footerAdminWhatsappMessage, setFooterAdminWhatsappMessage] = useState<string>(() => (content.footer as any)?.adminWhatsappMessage || '');
 
-  // State untuk data registrasi
+  // State untuk edit registration
+  const [editingRegistration, setEditingRegistration] = useState<number | null>(null);
+  const [editForm, setEditForm] = useState<any>({});
+  const [editCvFile, setEditCvFile] = useState<File | null>(null);
+  const [showEditModal, setShowEditModal] = useState(false);
+
+  // State untuk data registration
   const [registrations, setRegistrations] = useState<any[]>([]);
-  const [loadingRegistrations, setLoadingRegistrations] = useState(false);
-  const [registrationStatuses, setRegistrationStatuses] = useState<Record<string, 'active' | 'inactive'>>({});
-  const [registrationFilter, setRegistrationFilter] = useState<'baru' | 'aktif' | 'tidak_aktif'>('aktif');
+  const [loading, setLoading] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('baru');
+  const [updatingStatus, setUpdatingStatus] = useState<number | null>(null);
 
   // Sync benefits whenever content updates from server
   useEffect(() => {
@@ -102,99 +82,173 @@ const AdminDashboard: React.FC = () => {
     setFooterAdminWhatsappMessage((content.footer as any)?.adminWhatsappMessage || '');
   }, [content.footer]);
 
+  // Load registrations on component mount
+  useEffect(() => {
+    loadRegistrations();
+  }, []);
+
+  // Filtered registrations
+  const filteredRegistrations = useMemo(() => {
+    return registrations.filter((reg) => {
+      const matchesSearch =
+        reg.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        reg.whatsapp.includes(searchTerm) ||
+        reg.field.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (reg.province && reg.province.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (reg.city && reg.city.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (reg.district && reg.district.toLowerCase().includes(searchTerm.toLowerCase()));
+
+      const matchesStatus = !statusFilter || reg.status === statusFilter;
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [registrations, searchTerm, statusFilter]);
+
+
+
+
+
+
+
+  // Start editing registration
+  const startEdit = (reg: any) => {
+    setEditingRegistration(reg.id);
+    setEditForm({
+      name: reg.name,
+      whatsapp: reg.whatsapp,
+      province: reg.province || '',
+      city: reg.city || '',
+      district: reg.district || '',
+      field: reg.field,
+      levels: JSON.parse(reg.levels || '[]'),
+      experience: reg.experience || '',
+    });
+    setShowEditModal(true);
+  };
+
+  // Cancel editing
+  const cancelEdit = () => {
+    setEditingRegistration(null);
+    setEditForm({});
+    setEditCvFile(null);
+    setShowEditModal(false);
+  };
+
+  // Save edited registration
+  const saveEdit = async () => {
+    if (!editingRegistration) return;
+
+    try {
+      const formDataToSend = new FormData();
+
+      // Append form fields
+      Object.entries(editForm).forEach(([key, value]) => {
+        if (value !== null && value !== undefined) {
+          formDataToSend.append(key, String(value));
+        }
+      });
+
+      // Append CV file if selected
+      if (editCvFile) {
+        formDataToSend.append('cv', editCvFile);
+      }
+
+      console.log('Sending edit data:', editForm, 'CV file:', editCvFile?.name);
+      const response = await fetch(`http://localhost:4000/api/registrations/${editingRegistration}`, {
+        method: 'PUT',
+        credentials: 'include',
+        body: formDataToSend,
+      });
+
+      if (response.ok) {
+        setSuccess('Data registrasi berhasil diperbarui');
+        setEditingRegistration(null);
+        setEditForm({});
+        setEditCvFile(null);
+        setShowEditModal(false);
+        loadRegistrations();
+      } else {
+        const errorData = await response.json();
+        console.log('Server error:', errorData);
+        setError(errorData.error || 'Gagal memperbarui data registrasi');
+      }
+    } catch (error) {
+      console.error('Network error:', error);
+      setError('Terjadi kesalahan saat memperbarui data registrasi');
+    }
+  };
+
   // Load registrations data
   const loadRegistrations = async () => {
-    setLoadingRegistrations(true);
+    setLoading(true);
+    setError(null);
     try {
       const response = await fetch('http://localhost:4000/api/registrations', {
-        credentials: 'include', // Include cookies for session
+        credentials: 'include',
       });
       if (response.ok) {
         const data = await response.json();
         setRegistrations(data);
-        // Initialize status from database
-        const statusMap: Record<string, 'active' | 'inactive'> = {};
-        data.forEach((reg: any) => {
-          statusMap[reg.id] = reg.status || 'active'; // default to active if not set
-        });
-        setRegistrationStatuses(statusMap);
       } else {
-        console.error('Failed to load registrations:', response.status, response.statusText);
-        setError('Gagal memuat data registrasi. Pastikan Anda sudah login sebagai admin.');
+        setError('Gagal memuat data registrasi');
       }
     } catch (error) {
-      console.error('Error loading registrations:', error);
-      setError('Terjadi kesalahan saat memuat data registrasi.');
+      setError('Terjadi kesalahan saat memuat data registrasi');
     } finally {
-      setLoadingRegistrations(false);
+      setLoading(false);
     }
   };
 
-  useEffect(() => {
-    if (tab === 'registrations') {
-      loadRegistrations();
+  // Update registration status
+  const updateStatus = async (id: number, status: string) => {
+    setUpdatingStatus(id);
+    setError(null);
+    try {
+      const response = await fetch(`http://localhost:4000/api/registrations/${id}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ status }),
+      });
+      if (response.ok) {
+        setSuccess('Status berhasil diperbarui');
+        loadRegistrations();
+      } else {
+        const errorData = await response.json();
+        setError(errorData.error || 'Gagal memperbarui status');
+      }
+    } catch (error) {
+      setError('Terjadi kesalahan saat memperbarui status');
+    } finally {
+      setUpdatingStatus(null);
     }
-  }, [tab]);
+  };
 
-  // Export to Excel function
-  const exportToExcel = () => {
-    if (registrations.length === 0) {
-      alert('Tidak ada data registrasi untuk diekspor');
+  // Delete registration
+  const deleteRegistration = async (id: number) => {
+    if (!confirm('Apakah Anda yakin ingin menghapus data registrasi ini?')) {
       return;
     }
 
-    // Prepare data for Excel
-    const excelData = registrations.map((reg: any) => ({
-      'ID': reg.id,
-      'Nama': reg.name,
-      'WhatsApp': reg.whatsapp,
-      'Provinsi': reg.province || '',
-      'Kota/Kabupaten': reg.city || '',
-      'Kecamatan': reg.district || '',
-      'Bidang Pengajaran': reg.field,
-      'Jenjang': (() => {
-        try {
-          const levels = JSON.parse(reg.levels);
-          return levels.join(', ');
-        } catch {
-          return reg.levels;
-        }
-      })(),
-      'Pengalaman': reg.experience,
-      'Status': (registrationStatuses[reg.id] || 'active') === 'active' ? 'Aktif' : 'Tidak Aktif',
-      'Tanggal Registrasi': new Date(reg.created_at).toLocaleString('id-ID'),
-    }));
-
-    // Create workbook and worksheet
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.json_to_sheet(excelData);
-
-    // Set column widths
-    const colWidths = [
-      { wch: 5 },  // ID
-      { wch: 20 }, // Nama
-      { wch: 15 }, // WhatsApp
-      { wch: 15 }, // Provinsi
-      { wch: 20 }, // Kota/Kabupaten
-      { wch: 15 }, // Kecamatan
-      { wch: 20 }, // Bidang Pengajaran
-      { wch: 25 }, // Jenjang
-      { wch: 50 }, // Pengalaman
-      { wch: 15 }, // Status
-      { wch: 20 }, // Tanggal Registrasi
-    ];
-    ws['!cols'] = colWidths;
-
-    // Add worksheet to workbook
-    XLSX.utils.book_append_sheet(wb, ws, 'Registrations');
-
-    // Generate filename with current date
-    const now = new Date();
-    const filename = `registrations_${now.getFullYear()}${(now.getMonth() + 1).toString().padStart(2, '0')}${now.getDate().toString().padStart(2, '0')}.xlsx`;
-
-    // Save file
-    XLSX.writeFile(wb, filename);
+    setError(null);
+    try {
+      const response = await fetch(`http://localhost:4000/api/registrations/${id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (response.ok) {
+        setSuccess('Data registrasi berhasil dihapus');
+        loadRegistrations();
+      } else {
+        const errorData = await response.json();
+        setError(errorData.error || 'Gagal menghapus data registrasi');
+      }
+    } catch (error) {
+      setError('Terjadi kesalahan saat menghapus data registrasi');
+    }
   };
+
+
 
   // Reset messages after 5 seconds
   useEffect(() => {
@@ -662,11 +716,11 @@ const AdminDashboard: React.FC = () => {
 
         {/* Tabs */}
         <div style={tabContainerStyle}>
-          <button
-            onClick={() => setTab('registrations')}
-            style={tabButtonStyle(tab === 'registrations')}
+                    <button
+            onClick={() => setTab('dataRegistration')}
+            style={tabButtonStyle(tab === 'dataRegistration')}
           >
-            Registrations
+            Data Registration
           </button>
           <button
             onClick={() => setTab('hero')}
@@ -1526,520 +1580,645 @@ const AdminDashboard: React.FC = () => {
                   boxSizing: 'border-box' as const,
                 }}
               >
-                Muat Ulang dari Server
+                Muat Ulang dari Servera
               </button>
             </div>
           </section>
         )}
 
-{tab === 'registrations' && (
-  <section style={sectionStyle}>
-    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '1.5rem' }}>
-      <div style={iconPreviewStyle}>
-        <UserCheck size={24} />
-      </div>
-      <div style={{ flex: 1 }}>
-        <h2 style={{ margin: 0, color: '#1a1a1a', fontSize: '1.5rem', fontWeight: 600 }}>
-          Data Registrasi
-        </h2>
-        <p style={{ margin: '4px 0 0 0', color: '#6c757d', fontSize: '0.9rem' }}>
-          Kelola data calon tentor yang telah mendaftar
-        </p>
-      </div>
-      
-      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-        <button
-          onClick={exportToExcel}
-          disabled={registrations.length === 0}
-          style={{
-            padding: '12px 20px',
-            backgroundColor: registrations.length === 0 ? '#adb5bd' : '#28a745',
-            color: '#fff',
-            border: 'none',
-            borderRadius: '8px',
-            cursor: registrations.length === 0 ? 'not-allowed' : 'pointer',
-            fontSize: '14px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            fontWeight: 600,
-            transition: 'all 0.2s'
-          }}
-        >
-          <Download size={18} />
-          Export Excel
-        </button>
-        <button
-          onClick={loadRegistrations}
-          style={{
-            padding: '12px 20px',
-            backgroundColor: '#007bff',
-            color: '#fff',
-            border: 'none',
-            borderRadius: '8px',
-            cursor: 'pointer',
-            fontSize: '14px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            fontWeight: 600
-          }}
-        >
-          <RotateCcw size={16} />
-          Refresh
-        </button>
-      </div>
-    </div>
-
-    {/* Filter Tabs */}
-    <div style={{
-      display: 'flex',
-      gap: '8px',
-      marginBottom: '2rem',
-      borderBottom: '2px solid #e8ecef',
-      paddingBottom: '8px',
-      flexWrap: 'wrap',
+{tab === 'dataRegistration' && (
+  <section>
+    <h2 style={{ 
+      color: '#1a1a1a', 
+      marginBottom: '2rem', 
+      fontSize: '1.75rem',
+      fontWeight: 700,
+      letterSpacing: '-0.5px'
     }}>
-      {[
-        { key: 'baru', label: 'Baru', count: registrations.filter((reg: any) => {
-          const regDate = new Date(reg.created_at);
-          const today = new Date();
-          const diffTime = Math.abs(today.getTime() - regDate.getTime());
-          const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-          return diffDays <= 1;
-        }).length },
-        { key: 'aktif', label: 'Aktif', count: registrations.filter((reg: any) => (registrationStatuses[reg.id] || 'active') === 'active').length },
-        { key: 'tidak_aktif', label: 'Tidak Aktif', count: registrations.filter((reg: any) => (registrationStatuses[reg.id] || 'active') === 'inactive').length },
-      ].map(({ key, label, count }) => (
-        <button
-          key={key}
-          onClick={() => setRegistrationFilter(key as any)}
-style={{
-  padding: '12px 20px',
-  background: registrationFilter === key ? '#007bff' : 'transparent',
-  color: registrationFilter === key ? '#fff' : '#6c757d',
-  borderRadius: '8px',
-  fontWeight: 600,
-  cursor: 'pointer',
-  fontSize: '14px',
-  display: 'flex',
-  alignItems: 'center',
-  gap: '8px',
-  transition: 'all 0.2s',
-  border: registrationFilter === key ? '2px solid #007bff' : '2px solid transparent' // ← HANYA SATU INI
-}}
-        >
-          {label}
-          <span style={{
-            padding: '2px 8px',
-            background: registrationFilter === key ? '#fff' : '#6c757d',
-            color: registrationFilter === key ? '#007bff' : '#fff',
-            borderRadius: '12px',
-            fontSize: '12px',
-            fontWeight: 'bold',
-            minWidth: '20px',
-            textAlign: 'center'
-          }}>
-            {count}
-          </span>
-        </button>
-      ))}
-    </div>
+      Data Registrasi
+    </h2>
 
-    {/* Statistics */}
-    {registrations.length > 0 && (
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-        gap: '16px',
-        marginBottom: '2rem'
+    <div style={{ 
+      display: 'flex', 
+      flexDirection: 'column', 
+      gap: '1.5rem',
+      backgroundColor: '#fff',
+      padding: '1.5rem',
+      borderRadius: '12px',
+      boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+    }}>
+      {/* Search and Filter Bar */}
+      <div style={{ 
+        display: 'flex', 
+        gap: '1rem', 
+        alignItems: 'center', 
+        flexWrap: 'wrap' 
       }}>
-        <div style={{
-          padding: '1rem',
-          background: 'linear-gradient(135deg, #e3f2fd, #bbdefb)',
-          borderRadius: '12px',
-          border: '2px solid #90caf9'
+        <div style={{ 
+          flex: '1 1 300px',
+          minWidth: '250px'
         }}>
-          <div style={{ fontSize: '0.9rem', color: '#1565c0', fontWeight: 600 }}>Total Registrasi</div>
-          <div style={{ fontSize: '1.5rem', color: '#0d47a1', fontWeight: 700, marginTop: '0.5rem' }}>
-            {registrations.length}
-          </div>
+          <input
+            type="text"
+            placeholder="Cari nama, WhatsApp, bidang, atau lokasi..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            style={{
+              width: '100%',
+              padding: '12px 16px',
+              borderRadius: '10px',
+              border: '2px solid #E5E7EB',
+              outline: 'none',
+              fontSize: '14px',
+              fontWeight: 500,
+              transition: 'all 0.2s ease',
+              backgroundColor: '#F9FAFB'
+            }}
+            onFocus={(e) => {
+              e.target.style.borderColor = '#3B82F6';
+              e.target.style.backgroundColor = '#fff';
+            }}
+            onBlur={(e) => {
+              e.target.style.borderColor = '#E5E7EB';
+              e.target.style.backgroundColor = '#F9FAFB';
+            }}
+          />
         </div>
 
-        <div style={{
-          padding: '1rem',
-          background: 'linear-gradient(135deg, #e8f5e8, #c8e6c9)',
-          borderRadius: '12px',
-          border: '2px solid #a5d6a7'
+        {/* Status Filter Tabs */}
+        <div style={{ 
+          display: 'flex', 
+          gap: '8px',
+          backgroundColor: '#F3F4F6',
+          padding: '4px',
+          borderRadius: '10px'
         }}>
-          <div style={{ fontSize: '0.9rem', color: '#2e7d32', fontWeight: 600 }}>Aktif</div>
-          <div style={{ fontSize: '1.5rem', color: '#1b5e20', fontWeight: 700, marginTop: '0.5rem' }}>
-            {registrations.filter((reg: any) => (registrationStatuses[reg.id] || 'active') === 'active').length}
-          </div>
+          <button
+            onClick={() => setStatusFilter('baru')}
+            style={{
+              padding: '10px 20px',
+              backgroundColor: statusFilter === 'baru' ? '#fff' : 'transparent',
+              color: statusFilter === 'baru' ? '#B8860B' : '#6B7280',
+              border: 'none',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontWeight: 700,
+              fontSize: '14px',
+              transition: 'all 0.2s ease',
+              boxShadow: statusFilter === 'baru' ? '0 2px 4px rgba(0,0,0,0.1)' : 'none'
+            }}
+          >
+            Baru
+          </button>
+          <button
+            onClick={() => setStatusFilter('aktif')}
+            style={{
+              padding: '10px 20px',
+              backgroundColor: statusFilter === 'aktif' ? '#fff' : 'transparent',
+              color: statusFilter === 'aktif' ? '#2E7D32' : '#6B7280',
+              border: 'none',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontWeight: 700,
+              fontSize: '14px',
+              transition: 'all 0.2s ease',
+              boxShadow: statusFilter === 'aktif' ? '0 2px 4px rgba(0,0,0,0.1)' : 'none'
+            }}
+          >
+            Aktif
+          </button>
+          <button
+            onClick={() => setStatusFilter('tidak aktif')}
+            style={{
+              padding: '10px 20px',
+              backgroundColor: statusFilter === 'tidak aktif' ? '#fff' : 'transparent',
+              color: statusFilter === 'tidak aktif' ? '#C62828' : '#6B7280',
+              border: 'none',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontWeight: 700,
+              fontSize: '14px',
+              transition: 'all 0.2s ease',
+              boxShadow: statusFilter === 'tidak aktif' ? '0 2px 4px rgba(0,0,0,0.1)' : 'none'
+            }}
+          >
+            Tidak Aktif
+          </button>
         </div>
 
-        <div style={{
-          padding: '1rem',
-          background: 'linear-gradient(135deg, #ffebee, #ffcdd2)',
-          borderRadius: '12px',
-          border: '2px solid #ef9a9a'
-        }}>
-          <div style={{ fontSize: '0.9rem', color: '#c62828', fontWeight: 600 }}>Tidak Aktif</div>
-          <div style={{ fontSize: '1.5rem', color: '#b71c1c', fontWeight: 700, marginTop: '0.5rem' }}>
-            {registrations.filter((reg: any) => (registrationStatuses[reg.id] || 'active') === 'inactive').length}
-          </div>
-        </div>
-
-        <div style={{
-          padding: '1rem',
-          background: 'linear-gradient(135deg, #fff3e0, #ffe0b2)',
-          borderRadius: '12px',
-          border: '2px solid #ffcc80'
-        }}>
-          <div style={{ fontSize: '0.9rem', color: '#ef6c00', fontWeight: 600 }}>Hari Ini</div>
-          <div style={{ fontSize: '1.5rem', color: '#e65100', fontWeight: 700, marginTop: '0.5rem' }}>
-            {registrations.filter(reg => {
-              const regDate = new Date(reg.created_at);
-              const today = new Date();
-              return regDate.toDateString() === today.toDateString();
-            }).length}
-          </div>
-        </div>
-      </div>
-    )}
-
-    {loadingRegistrations ? (
-      <div style={{
-        textAlign: 'center',
-        padding: '4rem',
-        backgroundColor: '#f8f9fa',
-        borderRadius: '12px',
-        border: '2px dashed #dee2e6'
-      }}>
-        <div style={{
-          display: 'inline-block',
-          width: '50px',
-          height: '50px',
-          border: '4px solid #f3f3f3',
-          borderTop: '4px solid #007bff',
-          borderRadius: '50%',
-          animation: 'spin 1s linear infinite',
-          marginBottom: '1.5rem'
-        }}></div>
-        <p style={{ color: '#6c757d', margin: 0, fontSize: '1rem', fontWeight: 600 }}>Memuat data registrasi...</p>
-      </div>
-    ) : registrations.length === 0 ? (
-      <div style={{
-        textAlign: 'center',
-        padding: '4rem',
-        backgroundColor: '#f8f9fa',
-        borderRadius: '12px',
-        border: '2px dashed #dee2e6'
-      }}>
-        <UserCheck size={80} color="#adb5bd" style={{ marginBottom: '1.5rem' }} />
-        <h3 style={{ color: '#6c757d', margin: '0 0 1rem 0', fontSize: '1.25rem' }}>Belum Ada Data Registrasi</h3>
-        <p style={{ color: '#868e96', margin: 0, fontSize: '0.95rem', maxWidth: '400px', marginInline: 'auto' }}>
-          Data registrasi dari calon tentor akan muncul di sini setelah mereka mengisi form pendaftaran.
-        </p>
         <button
           onClick={loadRegistrations}
+          disabled={loading}
           style={{
-            marginTop: '1.5rem',
             padding: '12px 24px',
-            backgroundColor: '#007bff',
+            backgroundColor: '#3B82F6',
             color: '#fff',
             border: 'none',
-            borderRadius: '8px',
-            cursor: 'pointer',
+            borderRadius: '10px',
+            cursor: loading ? 'not-allowed' : 'pointer',
+            fontWeight: 700,
             fontSize: '14px',
-            fontWeight: 600
+            transition: 'all 0.2s ease',
+            boxShadow: '0 2px 6px rgba(59, 130, 246, 0.3)',
           }}
+          onMouseEnter={(e) => !loading && (e.currentTarget.style.backgroundColor = '#2563EB')}
+          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#3B82F6')}
         >
-          Coba Muat Ulang Data
+          {loading ? 'Memuat...' : 'Refresh'}
         </button>
       </div>
-    ) : (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-        {registrations
-          .filter((reg: any) => {
-            const isNew = (() => {
-              const regDate = new Date(reg.created_at);
-              const today = new Date();
-              const diffTime = Math.abs(today.getTime() - regDate.getTime());
-              const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-              return diffDays <= 1;
-            })();
 
-            if (registrationFilter === 'baru') return isNew;
-            if (registrationFilter === 'aktif') return (registrationStatuses[reg.id] || 'active') === 'active';
-            if (registrationFilter === 'tidak_aktif') return (registrationStatuses[reg.id] || 'active') === 'inactive';
-            return true;
-          })
-          .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-          .map((reg: any, index: number) => {
-            const isNew = (() => {
-              const regDate = new Date(reg.created_at);
-              const today = new Date();
-              const diffTime = Math.abs(today.getTime() - regDate.getTime());
-              const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-              return diffDays <= 1;
-            })();
+      {/* Error Message */}
+      {error && (
+        <div
+          style={{
+            color: '#C62828',
+            fontSize: 14,
+            fontWeight: 600,
+            padding: '14px 16px',
+            backgroundColor: '#FFEBEE',
+            border: '2px solid #F44336',
+            borderRadius: '10px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <span>{error}</span>
+          <button
+            onClick={() => setError(null)}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#C62828',
+              cursor: 'pointer',
+              fontSize: '20px',
+              fontWeight: 'bold',
+              padding: '0 4px',
+              transition: 'transform 0.2s'
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.2)')}
+            onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1)')}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {/* Loading State */}
+      {loading ? (
+        <div style={{ 
+          textAlign: 'center', 
+          padding: '4rem', 
+          color: '#6B7280',
+          fontSize: '16px',
+          fontWeight: 600
+        }}>
+          Memuat data...
+        </div>
+      ) : (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))',
+            gap: '1.25rem',
+          }}
+        >
+          {filteredRegistrations.map((reg) => {
+            const getStatusConfig = (status) => {
+              const configs = {
+                'baru': {
+                  bgColor: '#FFF9E6',
+                  borderColor: '#FFD93D',
+                  textColor: '#B8860B',
+                  label: 'Baru'
+                },
+                'aktif': {
+                  bgColor: '#E8F5E9',
+                  borderColor: '#4CAF50',
+                  textColor: '#2E7D32',
+                  label: 'Aktif'
+                },
+                'tidak aktif': {
+                  bgColor: '#FFEBEE',
+                  borderColor: '#F44336',
+                  textColor: '#C62828',
+                  label: 'Tidak Aktif'
+                }
+              };
+              return configs[status];
+            };
+
+            const statusConfig = getStatusConfig(reg.status);
 
             return (
               <div
                 key={reg.id}
                 style={{
-                  ...cardStyle,
-                  borderLeft: `6px solid ${(registrationStatuses[reg.id] || 'active') === 'active' ? '#28a745' : '#dc3545'}`,
-                  position: 'relative',
-                  overflow: 'hidden',
+                  border: '2px solid #E5E7EB',
+                  borderRadius: '12px',
+                  padding: '1.25rem',
+                  backgroundColor: '#fff',
+                  boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+                  transition: 'all 0.3s ease',
+                  cursor: 'default',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.boxShadow = '0 8px 16px rgba(0,0,0,0.12)';
+                  e.currentTarget.style.transform = 'translateY(-4px)';
+                  e.currentTarget.style.borderColor = statusConfig.borderColor;
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,0,0,0.08)';
+                  e.currentTarget.style.transform = 'translateY(0)';
+                  e.currentTarget.style.borderColor = '#E5E7EB';
                 }}
               >
-                {isNew && (
-                  <div style={{
-                    position: 'absolute',
-                    top: '12px',
-                    right: '12px',
-                    backgroundColor: '#28a745',
-                    color: '#fff',
-                    padding: '6px 12px',
-                    borderRadius: '6px',
-                    fontSize: '0.75rem',
-                    fontWeight: 'bold',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    zIndex: 1
-                  }}>
-                    <div style={{
-                      width: '8px',
-                      height: '8px',
-                      backgroundColor: '#fff',
-                      borderRadius: '50%',
-                      animation: 'pulse 1.5s infinite'
-                    }}></div>
-                    BARU
-                  </div>
-                )}
-
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'auto 1fr auto',
-                  gap: '16px',
-                  alignItems: 'start',
-                  marginBottom: '1rem'
+                {/* Header with Name and Status */}
+                <div style={{ 
+                  display: 'flex',
+                  justifyContent: 'space-between', 
+                  alignItems: 'flex-start', 
+                  marginBottom: '1rem',
+                  gap: '1rem'
                 }}>
-                  <div style={{
-                    width: '60px',
-                    height: '60px',
-                    backgroundColor: '#007bff',
-                    borderRadius: '12px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#fff',
-                    fontWeight: 'bold',
-                    fontSize: '1.5rem',
-                    boxShadow: '0 4px 8px rgba(0,123,255,0.3)'
-                  }}>
-                    {reg.name.charAt(0).toUpperCase()}
-                  </div>
-
-                  <div style={{ minWidth: 0 }}>
-                    <h3 style={{
-                      margin: '0 0 8px 0',
-                      color: '#1a1a1a',
-                      fontSize: '1.25rem',
-                      fontWeight: 600,
-                      wordBreak: 'break-word'
+                  <div style={{ flex: 1 }}>
+                    <h3 style={{ 
+                      margin: 0, 
+                      color: '#1a1a1a', 
+                      fontSize: '1.15rem',
+                      fontWeight: 700,
+                      marginBottom: '0.5rem'
                     }}>
                       {reg.name}
                     </h3>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                      <a
-                        href={`https://wa.me/${reg.whatsapp.replace(/^0/, "62")}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          color: '#25d366',
-                          fontSize: '0.9rem',
-                          textDecoration: 'none',
-                          fontWeight: 600
-                        }}
-                      >
-                        <span style={{ fontSize: '1.1rem' }}>📱</span>
-                        {reg.whatsapp}
-                      </a>
-
-                      <span style={{ color: '#dee2e6' }}>•</span>
-
-                      <span style={{ color: '#666', fontSize: '0.9rem' }}>
-                        <span style={{ fontSize: '1.1rem' }}>🕒</span>
-                        {new Date(reg.created_at).toLocaleString('id-ID', {
-                          day: '2-digit',
-                          month: '2-digit',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit'
-                        })}
-                      </span>
-                    </div>
+<p style={{
+  margin: 0,
+  color: '#6B7280',
+  fontSize: '0.9rem',
+  fontWeight: 500
+}}>
+  <span style={{ fontWeight: 600 }}>Nomor HP:</span>{' '}
+  <a 
+    href={`https://wa.me/${reg.whatsapp.replace('+', '')}`}
+    target="_blank"
+    rel="noopener noreferrer"
+    style={{
+      color: '#6B7280',
+      textDecoration: 'none',
+      cursor: 'pointer'
+    }}
+    onMouseEnter={(e) => e.target.style.textDecoration = 'underline'}
+    onMouseLeave={(e) => e.target.style.textDecoration = 'none'}
+  >
+    {reg.whatsapp}
+  </a>
+</p>
                   </div>
-
-                  <button
-                    onClick={async () => {
-                      const newStatus = registrationStatuses[reg.id] === 'active' ? 'inactive' : 'active';
-                      try {
-                        const response = await fetch(`http://localhost:4000/api/registrations/${reg.id}/status`, {
-                          method: 'PUT',
-                          headers: { 'Content-Type': 'application/json' },
-                          credentials: 'include',
-                          body: JSON.stringify({ status: newStatus }),
-                        });
-
-                        if (response.ok) {
-                          setRegistrationStatuses(prev => ({ ...prev, [reg.id]: newStatus }));
-                          setSuccess('Status registrasi berhasil diperbarui');
-                          loadRegistrations();
-                        } else {
-                          const errorData = await response.json();
-                          setError(errorData.error || 'Gagal memperbarui status');
-                        }
-                      } catch (error) {
-                        setError('Terjadi kesalahan saat memperbarui status');
-                      }
-                    }}
+                  <div
                     style={{
-                      padding: '8px 16px',
-                      backgroundColor: (registrationStatuses[reg.id] || 'active') === 'active' ? '#28a745' : '#dc3545',
-                      color: '#fff',
-                      border: 'none',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '0.8rem',
-                      fontWeight: 'bold',
+                      padding: '6px 12px',
+                      borderRadius: '20px',
+                      fontSize: '13px',
+                      fontWeight: 700,
+                      border: `2px solid ${statusConfig.borderColor}`,
+                      backgroundColor: statusConfig.bgColor,
+                      color: statusConfig.textColor,
                       whiteSpace: 'nowrap'
                     }}
                   >
-                    {(registrationStatuses[reg.id] || 'active') === 'active' ? 'Aktif' : 'Tidak Aktif'}
+                    {statusConfig.label}
+                  </div>
+                </div>
+                {/* Info Grid */}
+                <div style={{ 
+                  display: 'grid', 
+                  gap: '0.75rem', 
+                  fontSize: '14px',
+                  padding: '1rem',
+                  backgroundColor: '#F9FAFB',
+                  borderRadius: '8px',
+                  marginBottom: '1rem'
+                }}>
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <span style={{ color: '#6B7280', minWidth: '100px', fontWeight: 600 }}>Bidang:</span>
+                    <span style={{ color: '#1a1a1a', fontWeight: 600 }}>{reg.field}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <span style={{ color: '#6B7280', minWidth: '100px', fontWeight: 600 }}>Pengalaman:</span>
+                    <span style={{ color: '#1a1a1a', fontWeight: 600 }}>{reg.experience}</span>
+                  </div>
+                  {(reg.province || reg.city || reg.district) && (
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <span style={{ color: '#6B7280', minWidth: '100px', fontWeight: 600 }}>Domisili:</span>
+                      <span style={{ color: '#1a1a1a', fontWeight: 600 }}>
+                        {[reg.province, reg.city, reg.district].filter(Boolean).join(', ')}
+                      </span>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <span style={{ color: '#6B7280', minWidth: '100px', fontWeight: 600 }}>Jenjang:</span>
+                    <span style={{ color: '#1a1a1a', fontWeight: 600 }}>
+                      {JSON.parse(reg.levels || '[]').join(', ')}
+                    </span>
+                  </div>
+                  {reg.cv_path && (
+                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                      <span style={{ color: '#6B7280', minWidth: '100px', fontWeight: 600 }}>CV:</span>
+                      <div style={{ display: 'flex', gap: '0.5rem' }}>
+                        <a
+                          href={`http://localhost:4000${reg.cv_path}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            color: '#2563EB',
+                            fontWeight: 600,
+                            textDecoration: 'none',
+                            cursor: 'pointer',
+                            fontSize: '13px'
+                          }}
+                          onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.textDecoration = 'underline')}
+                          onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.textDecoration = 'none')}
+                        >
+                          Lihat CV
+                        </a>
+                        <span style={{ color: '#9CA3AF' }}>|</span>
+                        <a
+                          href={`http://localhost:4000${reg.cv_path}`}
+                          download
+                          style={{
+                            color: '#059669',
+                            fontWeight: 600,
+                            textDecoration: 'none',
+                            cursor: 'pointer',
+                            fontSize: '13px'
+                          }}
+                          onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.textDecoration = 'underline')}
+                          onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.textDecoration = 'none')}
+                        >
+                          Download CV
+                        </a>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Date */}
+                <div style={{
+                  fontSize: '12px',
+                  color: '#9CA3AF',
+                  marginBottom: '1rem',
+                  fontWeight: 500
+                }}>
+                  {new Date(reg.created_at).toLocaleDateString('id-ID', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </div>
+
+                {/* Edit and Delete Buttons */}
+                <div style={{
+                  display: 'flex',
+                  gap: '0.5rem',
+                  marginBottom: '1rem'
+                }}>
+                  <button
+                    onClick={() => startEdit(reg)}
+                    style={{
+                      flex: 1,
+                      padding: '10px 12px',
+                      backgroundColor: '#2563EB',
+                      color: '#fff',
+                      border: 'none',
+                      borderRadius: '8px',
+                      cursor: 'pointer',
+                      fontSize: '14px',
+                      fontWeight: 700,
+                      transition: 'all 0.2s ease',
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1D4ED8')}
+                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#2563EB')}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => deleteRegistration(reg.id)}
+                    style={{
+                      flex: 1,
+                      padding: '10px 12px',
+                      backgroundColor: '#DC2626',
+                      color: '#fff',
+                      border: 'none',
+                      borderRadius: '8px',
+                      cursor: 'pointer',
+                      fontSize: '14px',
+                      fontWeight: 700,
+                      transition: 'all 0.2s ease',
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#B91C1C')}
+                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#DC2626')}
+                  >
+                    Delete
                   </button>
                 </div>
 
+                {/* Status Update Buttons */}
                 <div style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
-                  gap: '1rem',
-                  marginBottom: '1rem'
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(80px, 1fr))',
+                  gap: '0.5rem'
                 }}>
-                  <div>
-                    <div style={{
-                      fontSize: '0.8rem',
-                      color: '#6c757d',
-                      fontWeight: 600,
-                      marginBottom: '0.5rem',
-                      textTransform: 'uppercase'
-                    }}>
-                      📍 Domisili
-                    </div>
-                    <div style={{ color: '#333', fontSize: '0.9rem', lineHeight: '1.5' }}>
-                      {reg.province && reg.city && reg.district ? (
-                        <>
-                          <div><strong>Provinsi:</strong> {reg.province}</div>
-                          <div><strong>Kota/Kab:</strong> {reg.city}</div>
-                          <div><strong>Kecamatan:</strong> {reg.district}</div>
-                        </>
-                      ) : (
-                        <span style={{ color: '#6c757d', fontStyle: 'italic' }}>Tidak diisi</span>
-                      )}
-                    </div>
-                  </div>
+                  {(reg.status === 'baru' ? ['baru', 'aktif', 'tidak aktif'] : ['aktif', 'tidak aktif']).map((status) => {
+                    const config = getStatusConfig(status as keyof typeof getStatusConfig);
+                    const isActive = reg.status === status;
+                    const isDisabled = updatingStatus === reg.id || isActive;
 
-                  <div>
-                    <div style={{
-                      fontSize: '0.8rem',
-                      color: '#6c757d',
-                      fontWeight: 600,
-                      marginBottom: '0.5rem',
-                      textTransform: 'uppercase'
-                    }}>
-                      📚 Bidang & Jenjang
-                    </div>
-                    <div style={{ color: '#333', fontSize: '0.9rem', lineHeight: '1.5' }}>
-                      <div style={{ marginBottom: '0.25rem' }}>
-                        <strong>Bidang:</strong> {reg.field}
-                      </div>
-                      <div>
-                        <strong>Jenjang:</strong> {(() => {
-                          try {
-                            const levels = JSON.parse(reg.levels);
-                            return levels.join(', ');
-                          } catch {
-                            return reg.levels;
-                          }
-                        })()}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <div style={{
-                    fontSize: '0.8rem',
-                    color: '#6c757d',
-                    fontWeight: 600,
-                    marginBottom: '0.5rem',
-                    textTransform: 'uppercase'
-                  }}>
-                    💼 Pengalaman Mengajar
-                  </div>
-                  <div style={{
-                    color: '#333',
-                    fontSize: '0.9rem',
-                    lineHeight: '1.6',
-                    whiteSpace: 'pre-wrap',
-                    padding: '1rem',
-                    backgroundColor: '#f8f9fa',
-                    borderRadius: '8px',
-                    border: '2px solid #e8ecef'
-                  }}>
-                    {reg.experience || <span style={{ color: '#6c757d', fontStyle: 'italic' }}>Tidak diisi</span>}
-                  </div>
-                </div>
-
-                <div style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginTop: '1rem',
-                  paddingTop: '1rem',
-                  borderTop: '2px solid #e8ecef'
-                }}>
-                  <span style={{
-                    fontSize: '0.75rem',
-                    color: '#868e96',
-                    fontFamily: 'monospace',
-                    fontWeight: 600
-                  }}>
-                    ID: {reg.id}
-                  </span>
-                  <span style={{
-                    fontSize: '0.75rem',
-                    color: '#868e96',
-                    fontWeight: 600
-                  }}>
-                    #{index + 1}
-                  </span>
+                    return (
+                      <button
+                        key={status}
+                        onClick={() => updateStatus(reg.id, status)}
+                        disabled={isDisabled}
+                        style={{
+                          padding: '8px 12px',
+                          backgroundColor: isActive ? config.borderColor : '#fff',
+                          color: isActive ? '#fff' : config.textColor,
+                          border: `2px solid ${config.borderColor}`,
+                          borderRadius: '8px',
+                          cursor: isDisabled ? 'not-allowed' : 'pointer',
+                          fontSize: '13px',
+                          fontWeight: 700,
+                          opacity: isDisabled && !isActive ? 0.5 : 1,
+                          transition: 'all 0.2s ease',
+                        }}
+                        onMouseEnter={(e) => !isDisabled && ((e.currentTarget as HTMLElement).style.transform = 'translateY(-2px)')}
+                        onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.transform = 'translateY(0)')}
+                      >
+                        {updatingStatus === reg.id ? '...' : config.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             );
           })}
-      </div>
-    )}
+        </div>
+      )}
+
+      {/* Empty State */}
+      {!loading && filteredRegistrations.length === 0 && (
+        <div style={{ 
+          textAlign: 'center', 
+          padding: '4rem',
+          color: '#6B7280',
+          fontSize: '16px',
+          fontWeight: 600
+        }}>
+          Tidak ada data registrasi yang ditemukan.
+        </div>
+      )}
+    </div>
   </section>
-)}
+        )}
+
+        {/* Edit Modal */}
+        {showEditModal && editingRegistration && (
+          <div style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0,0,0,0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000,
+          }}>
+            <div style={{
+              backgroundColor: '#fff',
+              padding: '2rem',
+              borderRadius: '12px',
+              maxWidth: '500px',
+              width: '90%',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+            }}>
+              <h3 style={{ marginTop: 0, color: '#1a1a1a' }}>Edit Registrasi</h3>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <div>
+                  <label style={{ display: 'block', marginBottom: 6, fontSize: 14, color: '#555', fontWeight: 600 }}>Nama</label>
+                  <input
+                    type="text"
+                    value={editForm.name || ''}
+                    onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                    style={inputStyle}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', marginBottom: 6, fontSize: 14, color: '#555', fontWeight: 600 }}>WhatsApp</label>
+                  <input
+                    type="text"
+                    value={editForm.whatsapp || ''}
+                    onChange={(e) => setEditForm({ ...editForm, whatsapp: e.target.value })}
+                    style={inputStyle}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', marginBottom: 6, fontSize: 14, color: '#555', fontWeight: 600 }}>Provinsi</label>
+                  <input
+                    type="text"
+                    value={editForm.province || ''}
+                    onChange={(e) => setEditForm({ ...editForm, province: e.target.value })}
+                    style={inputStyle}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', marginBottom: 6, fontSize: 14, color: '#555', fontWeight: 600 }}>Kota</label>
+                  <input
+                    type="text"
+                    value={editForm.city || ''}
+                    onChange={(e) => setEditForm({ ...editForm, city: e.target.value })}
+                    style={inputStyle}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', marginBottom: 6, fontSize: 14, color: '#555', fontWeight: 600 }}>Kecamatan</label>
+                  <input
+                    type="text"
+                    value={editForm.district || ''}
+                    onChange={(e) => setEditForm({ ...editForm, district: e.target.value })}
+                    style={inputStyle}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', marginBottom: 6, fontSize: 14, color: '#555', fontWeight: 600 }}>Bidang</label>
+                  <input
+                    type="text"
+                    value={editForm.field || ''}
+                    onChange={(e) => setEditForm({ ...editForm, field: e.target.value })}
+                    style={inputStyle}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', marginBottom: 6, fontSize: 14, color: '#555', fontWeight: 600 }}>Jenjang</label>
+                  <input
+                    type="text"
+                    value={Array.isArray(editForm.levels) ? editForm.levels.join(', ') : editForm.levels || ''}
+                    onChange={(e) => setEditForm({ ...editForm, levels: e.target.value.split(', ').map((l: string) => l.trim()).filter(l => l) })}
+                    style={inputStyle}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', marginBottom: 6, fontSize: 14, color: '#555', fontWeight: 600 }}>Pengalaman</label>
+                  <input
+                    type="text"
+                    value={editForm.experience || ''}
+                    onChange={(e) => setEditForm({ ...editForm, experience: e.target.value })}
+                    style={inputStyle}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '1rem', marginTop: '2rem' }}>
+                <button
+                  onClick={saveEdit}
+                  disabled={saving}
+                  style={saving ? disabledButtonStyle : buttonStyle}
+                >
+                  {saving ? 'Menyimpan...' : 'Simpan'}
+                </button>
+                <button
+                  onClick={cancelEdit}
+                  style={{
+                    padding: '12px',
+                    backgroundColor: '#6c757d',
+                    color: '#fff',
+                    border: 'none',
+                    borderRadius: '6px',
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                    fontSize: '15px',
+                    width: '100%',
+                    boxSizing: 'border-box' as const,
+                  }}
+                >
+                  Batal
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
