@@ -53,7 +53,7 @@ function Footer() {
             <p className="text-sm text-gray-400 mt-3">
               {footerText || (
                 <>
-                  Senin - Jumat: 08.00 - 20.00 WIB<br />
+                  Senin - Jumat: 08.00 - 20.00 WIB<br/>
                   Sabtu - Minggu: 09.00 - 17.00 WIB
                 </>
               )}
@@ -81,7 +81,7 @@ function Footer() {
 
         <div className="border-t border-gray-800 pt-8 text-center">
           <p className="text-gray-400 text-sm">
-            © 2024 BimbelCerdas. Semua hak cipta dilindungi.
+            © 2025 BimbelCerdas. Semua hak cipta dilindungi.
           </p>
         </div>
       </div>
